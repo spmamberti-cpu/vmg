@@ -1,6 +1,7 @@
 <title>VMG</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta charset="utf-8">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}img{max-width:100%}[hidden]{display:none!important}.plot{min-height:260px}.plot svg{min-height:240px}.dock{position:fixed!important;left:0;right:0;bottom:0;z-index:50;box-sizing:border-box;max-width:720px;margin:0 auto;padding-left:max(10px,env(safe-area-inset-left,0px))!important;padding-right:max(10px,env(safe-area-inset-right,0px))!important;max-height:62vh;overflow-y:auto}</style>
 <meta name="theme-color" content="#12302D">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -130,17 +131,12 @@ h2 { font-family: var(--font-display); font-weight: 500; font-size: 1.05rem; mar
 .sugg { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-family: var(--font-data); font-size: 0.78rem; }
 .sugg span { flex: 1 1 100%; min-width: 0; }
 .sugg .btn { flex: 0 0 auto; }
-.gpsrow { flex: 1 1 100%; display: flex; gap: 6px; }
-.dock .gpsrow .btn { min-height: 48px; font-size: 1.05rem; font-weight: 800; justify-content: center; min-width: 0; }
-.dock .gpsrow #btn-gps { flex: 3 1 0; }
-.dock .gpsrow #btn-gps-int { flex: 1 1 0; }
-.dock .gpsrow #btn-gps[aria-pressed="true"] { background: #1F9D55; border-color: #1F9D55; color: #fff; }
 .testrow { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, .8fr)) repeat(3, minmax(0, 1fr)) minmax(0, 1.2fr); grid-template-rows: auto auto; gap: 4px 6px; }
 .tcap { font-size: .7rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.tc1 { grid-column: 1 / 3; grid-row: 1; } .tc3 { grid-column: 3; grid-row: 1; } .tc4 { grid-column: 4; grid-row: 1; } .tc5 { grid-column: 5; grid-row: 1; }
+.tc1 { grid-column: 1 / 3; grid-row: 3; } .tc3 { grid-column: 3; grid-row: 3; } .tc4 { grid-column: 4; grid-row: 3; } .tc5 { grid-column: 5; grid-row: 3; }
 .dock .testrow .pm-p, .dock .testrow .pm-m { font-size: 3.2rem; padding-bottom: 6px; font-weight: 700; line-height: 1; min-height: 68px; }
-.pm-p { grid-column: 1; grid-row: 2; color: #1FB45F; }
-.pm-m { grid-column: 2; grid-row: 2; color: #E5483F; }
+.pm-p { grid-column: 2; grid-row: 4; color: #1FB45F; }
+.pm-m { grid-column: 1; grid-row: 4; color: #E5483F; }
 .testrow input { min-width: 0; width: 100%; box-sizing: border-box; min-height: 68px; padding: 0 2px; font-size: 1.6rem; font-weight: 600; text-align: center; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); }
 .testrow input[data-mura="sx"] { color: #1FB45F; }
 .testrow input[data-mura="dx"] { color: #E5483F; }
@@ -158,6 +154,50 @@ h2 { font-family: var(--font-display); font-weight: 500; font-size: 1.05rem; mar
 .dock .btn#btn-clear { justify-content: center; }
 #btn-restore { color: #1FB45F; }
 #btn-reset { color: #E5483F; }
+#btn-reset[data-state="armed"] { background: #E5483F; border-color: #E5483F; color: #fff; }
+/* tre righe di pulsanti uniformi: dati iniziali / altri dati / condizioni + simula */
+.actions.g4, .actions.gcs { width: 100%; box-sizing: border-box; }
+.actions.g4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.actions.gcs { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: 6px; }
+.actions.g4 .btn, .actions.gcs .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 56px; padding: 4px 2px; text-align: center; font-size: .95rem; line-height: 1.15; min-width: 0; overflow: hidden; }
+.actions.g4 .btn-val { display: block; font-size: .8rem; opacity: .85; }
+.actions.gcs .btn { font-size: .9rem; font-weight: 700; }
+/* dashboard manuale: cella quadrata */
+.dock .testrow { flex: 0 0 100%; grid-template-columns: repeat(7, minmax(0, 52px)); justify-content: start; max-width: none; gap: 4px 6px; }
+.dock .tside { display: contents; }
+.dock .testrow .pm-p, .dock .testrow .pm-m, .dock .testrow input, .dock .testrow .tside .btn { aspect-ratio: 1 / 1; min-height: 0; height: auto; padding: 0; box-sizing: border-box; flex: none; }
+.dock .testrow .pm-p, .dock .testrow .pm-m { font-size: 2.2rem; padding-bottom: 4px; }
+.dock .testrow input { font-size: 1.3rem; }
+.dock .testrow .tside .btn { font-size: .95rem; letter-spacing: -.02em; }
+#t-prua { grid-column: 3; grid-row: 4; } #t-vel { grid-column: 4; grid-row: 4; } #t-sec { grid-column: 5; grid-row: 4; }
+.toprow { flex-wrap: nowrap; width: 100%; box-sizing: border-box; }
+.toprow .chip { flex: 1 1 0; width: 0; min-width: 0; box-sizing: border-box; overflow: hidden; }
+.toprow .btn { padding-left: 10px; padding-right: 10px; }
+.toprow .chip #chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toprow .btn { flex: 0 0 auto; }
+.dock #btn-add { grid-column: 6; grid-row: 4; }
+.dock #btn-vs { grid-column: 7; grid-row: 4; }
+.dock .testrow .tc3 { grid-column: 3; } .dock .testrow .tc4 { grid-column: 4; } .dock .testrow .tc5 { grid-column: 5; }
+/* riga dei dati GPS: pulsante GPS (3 quadrati), velocità e VMG (2 quadrati ciascuno) */
+.dock .testrow .gcell { grid-row: 1; height: 52px; min-height: 0; aspect-ratio: auto; box-sizing: border-box; border-radius: 8px; padding: 0; justify-content: center; }
+.dock .testrow #btn-gps { grid-column: 1 / 4; display: flex; flex-direction: column; align-items: center; font-size: 1.15rem; font-weight: 800; line-height: 1.05; background: #D93636; border-color: #D93636; color: #fff; overflow: hidden; }
+.dock .testrow #btn-gps[aria-pressed="true"] { background: #1F9D55; border-color: #1F9D55; }
+.dock .testrow #btn-gps small { display: block; font-size: .62rem; font-weight: 600; letter-spacing: 0; margin-top: 2px; opacity: .95; }
+.dock .testrow .live { display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--line); background: var(--surface); line-height: 1; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.dock .testrow .live { position: relative; color: #0B1400; font-family: var(--font-data); }
+.dock .testrow .live small { position: absolute; top: 4px; left: 0; right: 0; text-align: center; font-size: .58rem; font-weight: 800; letter-spacing: .1em; color: rgba(0,0,0,.62); }
+.dock .testrow .live b { font-size: 2.3rem; font-weight: 800; letter-spacing: -.04em; padding-top: 10px; }
+.dock .testrow #d-sog { grid-column: 4 / 6; background: #DFFF00; border-color: #DFFF00; }
+.dock .testrow #d-vmg { grid-column: 6 / 8; background: #00D1FF; border-color: #00D1FF; }
+.dock .testrow .sugg { grid-column: 1 / -1; grid-row: 2; display: block; font-family: var(--font-data); font-size: .74rem; line-height: 1.25; min-width: 0; }
+.dock .testrow .sugg span { display: block; }
+body:not(.showdata) .redund, body:not(.showdata) #val-comm, body:not(.showdata) #val-pin { display: none !important; }
+.btn-lab { text-transform: uppercase; font-weight: 700; }
+body.kb .dock { display: none !important; }
+.dock .testrow .dmsg { grid-column: 1 / -1; grid-row: 2; z-index: 1; padding: 6px 8px; border-radius: 8px; background: #D93636; color: #fff; font-weight: 800; font-size: .95rem; line-height: 1.2; }
+.dock .testrow .dmsg[data-ok="1"] { background: #1F9D55; }
+.actions.g4 #btn-wind:not([data-state="off"]) .btn-val, .actions.g4 #btn-wspd:not([data-state="off"]) .btn-val { font-size: 1.9rem; font-weight: 700; opacity: 1; line-height: 1; }
+.actions.g4 #btn-boa .btn-val, .actions.g4 #btn-gate .btn-val { display: none; }
 .testrow #t-sec { flex: 0 0 2.6em; }
 .testrow #t-prua { flex: 0 0 3em; padding: 12px 4px; text-align: center; }
 .testrow input.small { flex: 1 1 0; }
@@ -281,6 +321,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
 .verdict-why:empty { display: none; }
 .verdict .vsub { display: block; font-size: .56em; letter-spacing: .08em; font-weight: 700; line-height: 1.1; margin-top: 2px; }
 .verdict[data-v="vira"] { background: #FF2D4B; border-color: #FF2D4B; color: #fff; }   /* rosso acido */
+.verdict[data-v="continua"][data-w="1"] { background: #FFC400; border-color: #FFC400; color: #1F1700; }
 .verdict[data-v="continua"] { background: color-mix(in srgb, var(--d-green) 38%, var(--surface)); border-color: var(--d-green); }
 .tattica { display: grid; gap: 8px; margin: 12px 0; }
 .tattica > div { border: 1px solid var(--line, #ccd); border-radius: 8px; padding: 8px 10px; }
@@ -333,23 +374,23 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
       <span id="chip-text">In attesa del primo punto</span>
     </div>
       <button type="button" class="btn" id="btn-manual" aria-expanded="false" aria-controls="panel-manual">DATA</button>
+      <button type="button" class="btn" id="btn-zoom" aria-pressed="true">ZOOM</button>
     </div>
-    <div class="actions" id="actions">
+    <div class="actions g4" id="actions">
       <button type="button" class="btn" id="btn-comm" data-state="off">Barca <span class="btn-val" id="val-comm">vuota</span></button>
       <button type="button" class="btn" id="btn-pin" data-state="off">PIN <span class="btn-val" id="val-pin">vuota</span></button>
-      <button type="button" class="btn" id="btn-wind" aria-expanded="false" aria-controls="panel-wind">Vento <span class="btn-val" id="val-wind">0° N</span></button>
-      <button type="button" class="btn" id="btn-wspd" aria-expanded="false" aria-controls="panel-wspd">Vel. vento <span class="btn-val" id="val-wspd">–</span></button>
-      <button type="button" class="btn" id="btn-verbac" aria-expanded="false" aria-controls="panel-verbac">VER/BAC <span class="btn-val" id="val-verbac">–</span></button>
+      <button type="button" class="btn" id="btn-wind" aria-expanded="false" aria-controls="panel-wind"><span class="btn-lab" id="lab-wind">VENTO</span><span class="btn-val" id="val-wind"></span></button>
+      <button type="button" class="btn" id="btn-wspd" aria-expanded="false" aria-controls="panel-wspd"><span class="btn-lab" id="lab-wspd">VEL. VENTO</span><span class="btn-val" id="val-wspd"></span></button>
     </div>
-    <div class="actions actions-2">
+    <div class="actions g4 actions-2">
+      <button type="button" class="btn" id="btn-verbac" aria-expanded="false" aria-controls="panel-verbac">VER/BAC <span class="btn-val" id="val-verbac">–</span></button>
       <button type="button" class="btn" id="btn-beat" aria-expanded="false" aria-controls="panel-beat">Beat <span class="btn-val" id="val-beat">0,50 mn</span></button>
-      <button type="button" class="btn" id="btn-zoom" aria-pressed="true">ZOOM</button>
+      <button type="button" class="btn" id="btn-boa" data-state="off">BOA 1 <span class="btn-val" id="val-boa"></span></button>
+      <button type="button" class="btn" id="btn-gate" data-state="off">CANCELLO <span class="btn-val" id="val-gate"></span></button>
+    </div>
+    <div class="actions gcs actions-2">
       <button type="button" class="btn" id="btn-regime" aria-pressed="false">CONDIZIONI</button>
       <button type="button" class="btn" id="btn-sim" aria-pressed="false">SIMULA</button>
-    </div>
-    <div class="actions actions-2">
-      <button type="button" class="btn" id="btn-boa" data-state="off">BOA 1 <span class="btn-val" id="val-boa">vuota</span></button>
-      <button type="button" class="btn" id="btn-gate" data-state="off">CANCELLO <span class="btn-val" id="val-gate">vuoto</span></button>
     </div>
   </header>
   <p class="msg" id="status" aria-live="polite"></p>
@@ -449,7 +490,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
   <div class="simout" id="sim-out" hidden></div>
 
 
-  <dl class="stats" id="stats">
+  <dl class="stats redund" id="stats">
     <div hidden><dt>Punti</dt><dd id="s-count">–</dd></div>
     <div hidden><dt>Percorso</dt><dd id="s-total">–</dd></div>
     <div hidden><dt>Dalla linea</dt><dd id="s-from">–</dd></div>
@@ -465,7 +506,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     <div><dt>Alla boa</dt><dd id="s-mark">–</dd></div>
   </dl>
 
-  <dl class="tattica" aria-label="Tattica">
+  <dl class="tattica redund" aria-label="Tattica">
     <div><dt>SALTI DI VENTO</dt><dd id="t-lato">–</dd></div>
     <div><dt>VMG</dt><dd id="t-vmg">–</dd></div>
     <div><dt>LAYLINE</dt><dd id="t-lay">–</dd></div>
@@ -473,7 +514,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
 
   <p class="note" id="note" hidden></p>
 
-  <section>
+  <section class="redund">
     <div class="tablewrap" tabindex="0" role="region" aria-label="Elenco degli item, dal più recente">
       <table>
         <thead><tr><th>ITEM</th><th>TOT</th><th>VELOCITÀ</th><th>PRUA</th><th>VMG</th><th>TARGET</th></tr></thead>
@@ -482,7 +523,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     </div>
   </section>
 
-  <section class="memo" aria-label="Memo tattica">
+  <section class="memo redund" aria-label="Memo tattica">
     <h2>MEMO TATTICA</h2>
     <p class="memo-k">SALTI DI VENTO (CONTINUA / VIRA) · VMG OK / VMG BASSA · LAYLINE</p>
     <ol>
@@ -499,15 +540,15 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
   </section>
 
   <div class="dock" role="group" aria-label="Item">
-    <div class="sugg" id="t-sugg" hidden><span id="sg-txt"></span></div>
-    <div class="gpsrow" id="gpsrow" hidden>
-      <button type="button" class="btn" id="btn-gps" aria-pressed="false">GPS OFF</button>
-      <button type="button" class="btn" id="btn-gps-int" aria-label="Intervallo GPS">30 s</button>
-    </div>
     <div class="testrow">
+      <div class="dmsg" id="t-msg" role="status" aria-live="polite" hidden></div>
+      <div class="sugg" id="t-sugg" hidden><span id="sg-txt"></span></div>
+      <button type="button" class="btn gcell" id="btn-gps" aria-pressed="false" hidden>GPS OFF</button>
+      <div class="live gcell" id="d-sog" aria-label="Velocità"><small>VEL kn</small><b id="d-sog-v">–</b></div>
+      <div class="live gcell" id="d-vmg" aria-label="VMG"><small>VMG kn</small><b id="d-vmg-v">–</b></div>
       <span class="tcap tc1">5 gradi</span><span class="tcap tc3">Prua</span><span class="tcap tc4">Knot</span><span class="tcap tc5">Time</span>
-      <button type="button" class="btn prua-b pm-p" id="prua-p" aria-label="Prua più 5 gradi">+</button>
       <button type="button" class="btn prua-b pm-m" id="prua-m" aria-label="Prua meno 5 gradi">−</button>
+      <button type="button" class="btn prua-b pm-p" id="prua-p" aria-label="Prua più 5 gradi">+</button>
       <input id="t-prua" class="mono" type="text" inputmode="decimal" placeholder="—" aria-label="Prua in gradi" readonly>
       <input id="t-vel" class="mono" type="text" inputmode="decimal" placeholder="—" aria-label="Velocità in nodi">
       <input id="t-sec" class="mono" type="text" inputmode="decimal" value="60" placeholder="Sec" aria-label="Tempo in secondi">
@@ -661,16 +702,12 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
   }
   // direzione media del vento (freccia gialla): media senza pesi dei livelli di vento stimati bordo per bordo (rispetto alla partenza)
   function meanDir(base, lv) {
+    // freccia gialla: punto di mezzo tra la rotazione totale massima a destra e quella massima a sinistra rispetto al vento di partenza;
+    // non conta quanti segmenti o bordi hanno fatto la rotazione (solo le due estremità)
     if (!lv.length) return base;
-    var bd = [];
-    lv.forEach(function (c) { var b = bd[bd.length - 1]; if (b && b.tk === c.tk) b.v.push(c.w); else bd.push({ tk: c.tk, v: [c.w] }); });
-    var mx = 0, my = 0;
-    bd.forEach(function (b) {
-      var bx = 0, by = 0;
-      b.v.forEach(function (w) { bx += Math.sin(rad(w)); by += Math.cos(rad(w)); });
-      var bl = Math.atan2(bx, by); mx += Math.sin(bl); my += Math.cos(bl);
-    });
-    return Math.atan2(mx, my) * 180 / Math.PI;
+    var R = 0, L = 0;
+    lv.forEach(function (c) { var d = ((c.w - base + 540) % 360) - 180; if (d > R) R = d; if (d < L) L = d; });
+    return base + (R + L) / 2;
   }
   // dinamica del vento dagli item di bolina (per la simulazione): progressivo = rotazione a senso unico (gradi/minuto); oscillante = ampiezza e periodo attorno alla media
   function windDyn(lv, mode) {   // mode: 'prog' / 'osc' = forzato dal pulsante regime; assente = automatico
@@ -696,19 +733,18 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     return { kind: 'osc', amp: amp, per: per, d0: dv[n - 1] - c0, up: dv[n - 1] >= dv[n - 2], tEnd: tEnd };
   }
   // tendenza (freccia verde/rossa): rotazione del vento dall'ultima virata (bordo corrente) + metà della rotazione del bordo precedente, dal vento di partenza
-  var wtr = null, wtrRot = 0;
+  var wtr = null, wtrRot = 0, wCur = null;   // wCur: vento dell'ultimo bordo, per le layline
   function trendWind(rp, hf) {
     var lv = windSamples(rp, hf, true);
     if (!lv.length) return null;
     var bd = [];
-    lv.forEach(function (c) { var b = bd[bd.length - 1]; if (b && b.tk === c.tk) b.last = c.w; else bd.push({ tk: c.tk, first: c.w, last: c.w }); });
-    // rotazione di un bordo = livello finale − livello finale del bordo prima (per il primo bordo: vento di partenza), così anche un angolo diverso dal target fin dal primo bordo ruota la freccia e le layline
-    var b0 = wind, rotB = function (k) { var ref = k > 0 ? bd[k - 1].last : b0; return ((bd[k].last - ref + 540) % 360) - 180; };
-    var nb = bd.length;
-    var rule = rotB(nb - 1) + (nb > 1 ? 0.5 * rotB(nb - 2) : 0);
-    var lvl = ((bd[nb - 1].last - b0 + 540) % 360) - 180;   // dove sta il vento ora rispetto alla partenza
-    wtrRot = Math.abs(rule) >= Math.abs(lvl) ? rule : lvl;   // c'è sempre un'indicazione: rotazione recente, o l'angolo già preso se il vento si è fermato
-    return wind + wtrRot + verbac;   // VER/BAC si somma per intero alla tendenza degli item
+    lv.forEach(function (c) { var b = bd[bd.length - 1]; if (b && b.tk === c.tk) { b.last = c.w; b.v.push(c.w); } else bd.push({ tk: c.tk, first: c.w, last: c.w, v: [c.w] }); });
+    // vento dell'ultimo livello stimato: è quello che coincide con la prua reale, lo usano le layline
+    var lastV = bd[bd.length - 1].v.slice(-1), ls = 0; lastV.forEach(function (w) { ls += ((w - wind + 540) % 360) - 180; });
+    wCur = wind + ls / lastV.length + verbac;
+    // vento corrente = vento di partenza + rotazione netta (dove sta il vento ora rispetto alla partenza), indipendente dal percorso
+    wtrRot = ls / lastV.length;
+    return wCur;   // già comprende VER/BAC
   }
   function bearing(q) { return (Math.atan2(q.x, q.y) * 180 / Math.PI + 360) % 360; }
 
@@ -1050,7 +1086,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     // strato indipendente: le lay line ruotano con il vento rispetto al campo fisso
     // salto di vento dedotto dalla prua: stima della nuova direzione con gli angoli della polare
     var hasShift = false, sdt = 0, wn = wind;
-    wtr = null; wtrRot = 0;
+    wtr = null; wtrRot = 0; wCur = null;
     if (hrp.length > 1 && (windStored != null || est != null)) {   // dall'ultimo tratto della storia: resta anche dopo BOA 1, CANCELLO o Clear
       wtr = trendWind(hrp, function (q) { return norm360(Math.atan2(hrp[q].x - hrp[q - 1].x, -(hrp[q].y - hrp[q - 1].y)) * 180 / Math.PI + up); });
       wn = wtr != null ? wtr : wind;
@@ -1062,6 +1098,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     if (hrp.length > 1 && (windStored != null || est != null)) {
       wlay = meanDir(wind, windSamples(hrp, function (q) { return norm360(Math.atan2(hrp[q].x - hrp[q - 1].x, -(hrp[q].y - hrp[q - 1].y)) * 180 / Math.PI + up); }, true)) + verbac;   // VER/BAC si somma alla media degli item
     }
+    if (wCur != null) wlay = wCur;   // freccia gialla = vento corrente (rotazione netta); in poppa resta il valore dell'ultimo tratto di bolina
     wlay = norm360(wlay);
     simDyn = null; simToff = 0;
     (function () {   // regime del vento: dalle regole di strategia (progressivo, oscillante, pulsante, debole, stabile)
@@ -1077,7 +1114,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
       var MEMO = { 'STABILE': dwn ? 'layline semplice' : 'poche virate', 'PROGRESSIVO': dwn ? 'lato opposto alla rotazione' : 'rotazione da un lato', 'OSCILLANTE': 'media vento', 'PULSANTE': 'zone di più pressione', 'DA DEFINIRE': 'servono più item' };
       rb.textContent = ((rg === 'DA DEFINIRE' ? 'CONDIZIONI' : rg) + (weak ? ' · DEBOLE' : '') + ' · ' + (MEMO[rg] || '') + (weak ? ' · cerca pressione' : '')).toUpperCase();
       rb.setAttribute('aria-pressed', regimeForce ? 'true' : 'false'); }
-    layWind = (fase % 2 === 0 && wtr != null) ? norm360(wtr) : norm360(wlay);   // bolina: tendenza (verde/rossa), già con la rotazione; poppa: gialla (campo di bolina congelato)
+    layWind = (fase % 2 === 0 && wCur != null) ? norm360(wCur) : norm360(wlay);   // bolina: vento dell'ultimo bordo (coerente con la prua reale); poppa: gialla (campo di bolina congelato)
     // suggerimento per il prossimo item: prua e velocità target secondo la cella (pressione, veering, backing) in cui andrà a cadere
     sugg = null;
     if (s0 && (windStored != null || est != null)) {
@@ -1387,9 +1424,8 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     (function () {   // pulsanti BOA 1 e CANCELLO: verde = coordinate memorizzate (gradi bussola dal centro linea)
       var s1 = startPoint(), mk = function (id, vid, m, empty) {
         var b = $(id), v = $(vid);
-        if (m && s1) { b.setAttribute('data-state', 'on'); v.textContent = String(norm360(Math.round(bearing(rel(m, s1))))).padStart(3, '0') + '°'; }
-        else if (m) { b.setAttribute('data-state', 'on'); v.textContent = 'ok'; }
-        else { b.setAttribute('data-state', 'off'); v.textContent = empty; }
+        v.textContent = '';   // solo il colore: verde = memorizzato, rosso = vuoto
+        b.setAttribute('data-state', m ? 'on' : 'off');
       };
       mk('btn-boa', 'val-boa', boa1, 'vuota'); mk('btn-gate', 'val-gate', gate, 'vuoto');
     })();
@@ -1420,7 +1456,8 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
       segs.push(sd); total += sd;
       var dt = (pts[i].t - pts[i - 1].t) / 1000;
       if (isFinite(dt) && dt >= 1) {
-        spd.push(sd / dt * KN); dsum += sd; tsum += dt;
+        var rawKn = sd / dt * KN, gpsKn = pts[i].sog != null && isFinite(pts[i].sog) && pts[i].sog >= 0 ? pts[i].sog : null;   // velocità del GPS (Doppler) se c'è, altrimenti dalle coordinate
+        spd.push(gpsKn != null ? gpsKn : rawKn); dsum += sd; tsum += dt;
         var vdx = rp[i].x - rp[i - 1].x, vdy = rp[i].y - rp[i - 1].y, vg = (vdx * Math.sin(thw) + vdy * Math.cos(thw)) / dt * KN, isC = false;
         if (gm.comm && gm.pin && fase % 2 === 0) {   // boa raggiungibile (sulla layline o oltre): VMG = velocità verso la boa (VMC)
           var tmx0 = mkx - rp[i - 1].x, tmy0 = mky - rp[i - 1].y, tdm = Math.hypot(tmx0, tmy0);
@@ -1429,12 +1466,14 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
             if (onMk || canLay(rp[i - 1], hdl)) { vg = (vdx * tmx0 + vdy * tmy0) / tdm / dt * KN; isC = true; }
           }
         }
+        if (gpsKn != null && rawKn > 0.3) vg *= gpsKn / rawKn;   // la direzione resta quella delle coordinate (prua), il modulo è la velocità GPS
         vmgs.push(vg); vmc.push(isC);
       } else { spd.push(null); vmgs.push(null); vmc.push(false); }
     }
     var li = rp.length - 1;
     var gs = li > 0 ? spd[li] : null;   // velocità GPS inserita, o calcolata dalle ultime due letture
     $('s-speed').textContent = fmtKn(gs);
+    $('d-sog-v').textContent = gs != null && isFinite(gs) ? gs.toFixed(1).replace('.', ',') : '–';
     // quadrati: prua attesa dalla polare (gradi bussola) per ogni lato; si evidenzia quello della prua reale dell'ultimo tratto
     ['tack-l', 'tack-r', 'tack-lb', 'tack-rb'].forEach(function (id) { $(id).removeAttribute('data-active'); });
     var pd = function (v) { return String(norm360(Math.round(v))).padStart(3, '0') + '°'; };
@@ -1479,6 +1518,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     ['tack-lb', 'tack-rb'].forEach(function (id) { $(id).innerHTML = $(id).textContent + '<small>' + dnKn + ' kn</small>'; });
     $('s-up').textContent = wEff != null ? fmtKn(lerpTab(UPS, wEff)) : '–';
     $('s-dn').textContent = wEff != null ? fmtKn(lerpTab(DNS, wEff)) : '–';
+    $('d-vmg-v').textContent = li > 0 && vmgs[li] != null && isFinite(vmgs[li]) ? (vmgs[li] >= 0 ? '+' : '−') + Math.abs(vmgs[li]).toFixed(1).replace('.', ',') : '–';
     $('s-vmg').textContent = li > 0 && vmgs[li] != null ? (vmgs[li] >= 0 ? '+' : '−') + fmtKn(Math.abs(vmgs[li])) : '–';
     if (gm.comm && gm.pin && rp.length) {
       var ql = rp[rp.length - 1];
@@ -1515,6 +1555,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
       meanW = meanDir(wind, msm) + verbac;
       spread = Math.max.apply(null, mvs) - Math.min.apply(null, mvs);   // brandeggio: differenza tra le stime estreme
     }
+    if (wCur != null) meanW = wCur;   // freccia gialla = rotazione netta
     // area utile del campo in funzione del salto (tabella Federvela: 10° 94%, 20° 77%, 30° 50%)
     var useful = spread <= 0 ? 100 : (spread <= 10 ? 100 - spread * 0.6 : (spread <= 20 ? 94 - (spread - 10) * 1.7 : Math.max(0, 77 - (spread - 20) * 2.7)));
     $('s-spread').textContent = hrp2.length > 1 ? Math.round(spread) + '° · ' + (spread > 10 ? 'instabile' : 'stabile') + ' · area ' + Math.round(useful) + '%' : '–';
@@ -1523,7 +1564,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     var fmtT = function (sec) { sec = Math.max(0, Math.round(sec)); return sec >= 60 ? Math.floor(sec / 60) + ' min' + (sec % 60 ? ' ' + (sec % 60) + ' s' : '') : sec + ' s'; };
     var clk = function (sec) { var d = new Date(baseT + sec * 1000), p2 = function (v) { return String(v).padStart(2, '0'); }; return p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()); };
     // CONTINUA / VIRA: geometria rispetto alla boa di bolina e alle sue lay line
-    var adv = '–', tLato = '–', tVmg = '–', tLay = '–', fVmg = null, fLay = null, forceLay = false, layTackSec = null, layConvSec = null, arrSec = null, distBox = '';
+    var adv = '–', tLato = '–', tVmg = '–', tLay = '–', fVmg = null, fLay = null, forceLay = false, layTackSec = null, layConvSec = null, arrSec = null, distBox = '', layVLat = null;
     if (rp.length > 1 && Math.abs(meanShift) >= 3) tLato = meanShift > 0 ? 'DESTRO · mura a dritta' : 'SINISTRO · mura a sinistra';
     if (gm.comm && gm.pin && li > 0) {
       var bm = beat || BEAT_DEF;
@@ -1548,6 +1589,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
         var BL = 7.32;                                               // lunghezza J/24 in metri
         // tempi al posto delle distanze: velocità laterale verso la layline = velocità × sen(angolo dal vento)
         var vLat = Math.max(0.3, (gs != null && gs > 0 ? gs : 4) * 0.5144 * Math.sin(rad(Math.abs(dl2))));
+        layVLat = vLat;
         var tmx = function (m) { var sec = Math.max(0, Math.round(m / vLat)); return (sec >= 60 ? Math.floor(sec / 60) + ' min ' + (sec % 60 ? (sec % 60) + ' s' : '') : sec + ' s'); };
         var over = spread > 10 ? Math.min(8, Math.max(2, Math.round(spread / 5))) : 0;   // lunghezze da superare la lay line (solo vento instabile)
         // quanto restare sotto la lay line nei primi 80%: 30% della semi-larghezza del campo (45% se instabile), almeno 10 m
@@ -1740,10 +1782,20 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     if (vTxt === 'VIRA' || vTxt === 'STRAMBA') vSub = (forceLay || fLay === true) ? 'LAYLINE' : (regUse === 'PULSANTE' || tLato.indexOf('PRESSIONE') >= 0 ? 'PRESSIONE' : (fLatoE === true ? ((meanShift > 0) !== poppa ? 'DX' : 'SX') : 'VMG'));
     var vt = '', act = poppa ? 'STRAMBA' : 'VIRA';   // orario dell'azione: sempre indicato, senza fare conti
     if (vTxt === 'VIRA' || vTxt === 'STRAMBA') vt = (fLay === true || fLato === true || fVmg !== true) ? 'ORA' : 'TRA ' + fmtT(60);
+    var layWarn = false;   // avviso layline: da 2 minuti prima (con item ogni 30-60 s non si perde mai, e sono sempre molto più di 3 lunghezze); oltre la layline, tempo al VIRA
+    if (vTxt === 'CONTINUA') {
+      if (poppa) { var ps = pV && pV.layS != null ? pV.layS : null; if (ps != null && ps > 0 && ps <= 120) { vt = 'LAYLINE TRA ' + fmtT(ps); layWarn = true; } }
+      else if (layKeyUse && layVLat && isFinite(layKeyUse.sec)) {
+        var wl = Math.round(layKeyUse.sec * layVLat / 7.32);
+        if (layKeyUse.sec > 0 && layKeyUse.sec <= 120) { vt = 'LAYLINE TRA ' + wl + (wl === 1 ? ' LUNGHEZZA' : ' LUNGHEZZE') + ' · ' + fmtT(layKeyUse.sec); layWarn = true; }
+        else if (layKeyUse.sec <= 0 && layTackSec > 0) { vt = 'OLTRE LA LAYLINE · VIRA TRA ' + fmtT(layTackSec); layWarn = true; }
+      }
+    }
     var vcond = [weakV ? 'DEBOLE' : '', regUse !== 'DA DEFINIRE' ? regUse : '', vSub].filter(function (x) { return x; });
     // strategia: VIRA/STRAMBA (rosso acido) con il tempo; CONTINUA (verde acido) senza tempo; poi condizioni e distanza dalla boa
     $('verdict').innerHTML = vTxt + (vt ? '<span class="vsub vtime">' + vt + '</span>' : '') + (vcond.length ? '<span class="vsub vcond">' + vcond.join(' · ') + '</span>' : '') + (distBox ? '<span class="vsub vdist">' + distBox + '</span>' : '');
     $('verdict').setAttribute('data-v', fl.length ? (vTxt === 'VIRA' || vTxt === 'STRAMBA' ? 'vira' : 'continua') : '');
+    $('verdict').setAttribute('data-w', layWarn ? '1' : '0');
     var why = [];
     if (fLato === true) why.push('SALTI DI VENTO: ' + tLato.replace(/^VIRA · /, '')); else if (fLato === false) why.push('salti di vento: ' + tLato.replace(/^CONTINUA · /, '').toLowerCase());
     if (fVmg === true) why.push('VMG bassa'); else if (fVmg === false) why.push('VMG ok');
@@ -1836,8 +1888,8 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     $('dist-check').textContent = dc;
     if (verbac) $('btn-verbac').setAttribute('data-state', 'set'); else $('btn-verbac').removeAttribute('data-state');
     $('val-verbac').textContent = verbac ? (verbac > 0 ? '+' : '−') + Math.abs(verbac) + '°' : '–';
-    if (wspd != null) $('btn-wspd').setAttribute('data-state', 'set'); else $('btn-wspd').removeAttribute('data-state');
-    $('val-wspd').textContent = wspd == null ? '–' : String(wspd).replace('.', ',') + ' nodi';
+    $('btn-wspd').setAttribute('data-state', wspd != null ? 'set' : 'off');   // rosso se non inserito; inserito: solo il numero grande
+    $('lab-wspd').hidden = wspd != null; $('val-wspd').textContent = wspd == null ? '' : String(wspd).replace('.', ',');
     updateChip();
   }
 
@@ -1859,7 +1911,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     var d = snap.data() || {};
     var lat = Number(d.lat), lon = Number(d.lon);
     if (!isFinite(lat) || !isFinite(lon)) return null;
-    return { id: snap.id, raw: d, cleared: !!d.cleared, ph: !!d.ph, f: Number(d.f) || 0, cl: Number(d.cl) || 0, n: Number(d.n) || 0, t: Date.parse(d.t), lat: lat, lon: lon, acc: Number(d.acc) || 0, tws: (d.tws != null && isFinite(Number(d.tws))) ? Number(d.tws) : null, wd: (d.wd != null && isFinite(Number(d.wd))) ? Number(d.wd) : null, spd: (d.spd != null && isFinite(Number(d.spd))) ? Number(d.spd) : null };
+    return { id: snap.id, raw: d, cleared: !!d.cleared, ph: !!d.ph, f: Number(d.f) || 0, cl: Number(d.cl) || 0, n: Number(d.n) || 0, t: Date.parse(d.t), lat: lat, lon: lon, acc: Number(d.acc) || 0, sog: (d.sog != null && isFinite(Number(d.sog))) ? Number(d.sog) : null, tws: (d.tws != null && isFinite(Number(d.tws))) ? Number(d.tws) : null, wd: (d.wd != null && isFinite(Number(d.wd))) ? Number(d.wd) : null, spd: (d.spd != null && isFinite(Number(d.spd))) ? Number(d.spd) : null };
   }
   function parseMark(snap) {
     var d = snap.exists ? snap.data() : null;
@@ -1891,8 +1943,8 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     up = est != null ? est : wind;
     var guess = windStored == null && est != null;
     var unset = windStored == null && est == null;   // nessun vento: valore non numerico
-    if (windStored != null) $('btn-wind').setAttribute('data-state', 'set'); else $('btn-wind').removeAttribute('data-state');
-    $('val-wind').textContent = unset ? '–' : (guess ? '≈' : '') + wind + '° ' + cardOf(wind);
+    $('btn-wind').setAttribute('data-state', windStored != null ? 'set' : 'off');   // rosso se non inserito; inserito: solo il numero grande
+    $('lab-wind').hidden = windStored != null; $('val-wind').textContent = windStored != null ? wind + '°' : (guess ? '≈' + wind + '°' : '');
     if (document.activeElement !== $('wind-deg')) $('wind-deg').value = unset ? '' : String(wind);
     $('wind-label').textContent = guess ? 'Gradi · stimati' : 'Gradi';
     $('wind-auto').hidden = !(windStored != null && est != null);
@@ -1906,7 +1958,13 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     render();
   }
 
-  function say(t) { $('status').textContent = t || ''; if (t) $('status').scrollIntoView({ block: 'nearest' }); }
+  function setupDone() { return !!(marks.comm && marks.pin && windStored != null && wspd != null); }   // dati iniziali completi: Barca, PIN, vento, velocità vento
+  function say(t) { $('status').textContent = t || ''; if (t && setupDone()) $('status').scrollIntoView({ block: 'nearest' }); }   // durante l'inserimento iniziale la schermata non scorre da sola
+  function afterEntry() {   // guida: finché mancano dati iniziali resta aperto il pannello del dato mancante (vento, poi velocità); a inserimento completo si chiude
+    var need = windStored == null ? 'wind' : (wspd == null ? 'wspd' : null);
+    if (need) { if ($('panel-' + need).hidden) setPanel(need); var inp = need === 'wind' ? $('wind-deg') : $('wspd-kn'); try { inp.focus({ preventScroll: true }); } catch (e) {} }
+    else if (setupDone()) { PANELS.forEach(function (n) { if (n !== 'manual' && !$('panel-' + n).hidden) setPanel(n); }); }
+  }
   // un tocco memorizza l'ultima lettura GPS (verde), un secondo tocco cancella la memoria (rosso)
   function toggleMark(key) {
     if (!canWrite(say)) return;
@@ -1937,8 +1995,28 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
       panel.hidden = !open;
       $('btn-' + n).setAttribute('aria-expanded', open ? 'true' : 'false');
     });
+    document.body.classList.toggle('showdata', !$('panel-manual').hidden);   // DATA: mostra anche i dati ridondanti (statistiche, tattica, tabella, memo, coordinate)
   }
 
+  // Memorizza e Invio non dipendono dall'invio reale del modulo (alcune viste, come l'anteprima nell'app, lo bloccano): si lancia direttamente il gestore
+  ['wind-form', 'wspd-form', 'verbac-form', 'beat-form'].forEach(function (id) {
+    var fm = $(id); if (!fm) return;
+    var go = function () { fm.dispatchEvent(new Event('submit', { cancelable: true })); };
+    var sb = fm.querySelector('button[type="submit"]'); if (sb) { sb.type = 'button'; sb.addEventListener('click', go); }
+    fm.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') { e.preventDefault(); go(); } });
+  });
+  // tastiera aperta su un campo dei pannelli (vento, velocità, ...): la dashboard in basso si nasconde e il campo resta in vista, senza dover scorrere
+  var PANEL_IN = '.panel input:not([readonly])';
+  document.addEventListener('focusin', function (e) {
+    var t = e.target;
+    if (t && t.matches && t.matches(PANEL_IN)) {
+      document.body.classList.add('kb');
+      setTimeout(function () { try { t.scrollIntoView({ block: 'center' }); } catch (x) {} }, 350);
+    } else document.body.classList.remove('kb');
+  });
+  document.addEventListener('focusout', function () {
+    setTimeout(function () { var a = document.activeElement; if (!(a && a.matches && a.matches(PANEL_IN))) document.body.classList.remove('kb'); }, 150);
+  });
   function applyEditState() {
     var dis = canEdit === false;
     ['comm', 'pin'].forEach(function (key) {
@@ -1967,13 +2045,13 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     var v = Number($('wind-deg').value);
     if ($('wind-deg').value === '' || !isFinite(v)) { $('wind-msg').textContent = 'Scrivi un valore in gradi, da 0 a 360.'; return; }
     $('wind-msg').textContent = '';
-    applyWind(v, true);
+    applyWind(v, true); afterEntry();
   });
   $('compass').addEventListener('click', function (ev) {
     var t = ev.target;
     if (!t || !t.getAttribute || t.getAttribute('data-deg') == null) return;
     $('wind-msg').textContent = '';
-    applyWind(Number(t.getAttribute('data-deg')), true);
+    applyWind(Number(t.getAttribute('data-deg')), true); afterEntry();
   });
   $('wind-auto').addEventListener('click', function () {
     windStored = null;
@@ -2031,7 +2109,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     var v = parseFloat(String($('wspd-kn').value).replace(',', '.'));
     if (!isFinite(v) || v < 0 || v > 150) { $('wspd-msg').textContent = 'Scrivi la velocità in nodi, da 0 a 150.'; return; }
     v = Math.round(v * 10) / 10;
-    wspd = v; render();
+    wspd = v; velManual = false; $('wspd-kn').value = String(v).replace('.', ','); render(); afterEntry();
     if (db && canEdit !== false) {
       db.doc('meta/windspeed').set({ kn: v }).then(function () { $('wspd-msg').textContent = ''; }, function () { $('wspd-msg').textContent = 'Non ho potuto salvarla: vale solo per questa vista.'; });
     } else { $('wspd-msg').textContent = 'Vale solo per questa vista.'; }
@@ -2116,9 +2194,15 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
   $('t-vel').addEventListener('input', function () { velManual = true; });
   $('btn-vs').addEventListener('click', function () { suggFlip = !suggFlip; pruaOff = 0; velManual = false; render(); });   // vira/strambo: mura opposta, target della nuova mura
   $('t-sec').addEventListener('input', function () { render(); });
+  var msgTm = null;
+  function dockMsg(t) {
+    var m = $('t-msg'); m.textContent = t; m.hidden = false;
+    var ok = /^Punto \d+$/.test(t); m.setAttribute('data-ok', ok ? '1' : '0');
+    clearTimeout(msgTm); msgTm = setTimeout(function () { m.hidden = true; }, ok ? 1800 : 4000);
+  }
   $('btn-add').addEventListener('click', function () {
     var btn = $('btn-add');
-    var flash = function (t) { btn.textContent = t; setTimeout(function () { btn.textContent = 'NEW'; }, 2500); };
+    var flash = dockMsg;   // i messaggi di NEW si leggono sopra PRUA / KNOT / TIME, non dentro il pulsante
     if (!canWrite(flash)) return;
     var sec = parseFloat(String($('t-sec').value).replace(',', '.'));
     if (!isFinite(sec) || sec < 1 || sec > 3600) { flash('Secondi 1–3600'); return; }
@@ -2148,9 +2232,10 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
   // GPS automatico (solo nella versione autonoma, dove il browser concede la posizione): un item ogni 30 o 60 secondi
   (function () {
     if (!window.VMG_STANDALONE || !navigator.geolocation) return;
-    $('gpsrow').hidden = false;
-    var bg = $('btn-gps'), bi = $('btn-gps-int'), tm = null, cnt = 0, lock = null, secs = 30, busy = false;
-    function lab(t) { bg.textContent = t; }
+    var bg = $('btn-gps'), tm = null, cnt = 0, lock = null, busy = false;
+    bg.hidden = false;
+    function secs() { var v = parseFloat(String($('t-sec').value).replace(',', '.')); return isFinite(v) ? Math.min(3600, Math.max(10, v)) : 60; }   // intervallo = campo TIME (minimo 10 s)
+    function lab(t, sub) { bg.textContent = t; if (sub) { var sm = document.createElement('small'); sm.textContent = sub; bg.appendChild(sm); } }
     function wake() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { lock = l; }, function () {}); } catch (e) {} }
     function tick() {
       if (busy) return; busy = true;
@@ -2158,23 +2243,21 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
         busy = false;
         var n = allPts.reduce(function (mx, q) { return Math.max(mx, q.n || 0); }, 0) + 1;
         var doc = { n: n, t: new Date(pos.timestamp || Date.now()).toISOString(), lat: pos.coords.latitude, lon: pos.coords.longitude, acc: Math.max(1, Math.round(pos.coords.accuracy || 5)), name: 'gps' };
+        if (pos.coords.speed != null && isFinite(pos.coords.speed) && pos.coords.speed >= 0) doc.sog = Math.round(pos.coords.speed * 3600 / 1852 * 100) / 100;   // nodi, dal GPS
         doc.f = fase;
         if (wspd != null) doc.tws = wspd;
         if (windStored != null || est != null) doc.wd = wind;
         db.doc('track/p' + String(n).padStart(3, '0')).set(doc);
-        cnt++; lab('GPS ON · ' + cnt + ' punti · ±' + doc.acc + ' m');
+        cnt++; if (bg.getAttribute('aria-pressed') === 'true') lab('GPS ON', cnt + ' · ±' + doc.acc + ' m');
       }, function (e) {
         busy = false;
-        lab(e && e.code === 1 ? 'GPS: permesso negato' : 'GPS: nessun segnale');
+        if (bg.getAttribute('aria-pressed') === 'true') lab('GPS ON', e && e.code === 1 ? 'permesso negato' : 'nessun segnale');
       }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
     }
     function stop() { if (tm) clearInterval(tm); tm = null; if (lock) { try { lock.release(); } catch (e) {} lock = null; } bg.setAttribute('aria-pressed', 'false'); lab('GPS OFF'); }
-    function start() { if (!canWrite(function (t) { lab(t); })) return; cnt = 0; bg.setAttribute('aria-pressed', 'true'); lab('GPS ON · attendo…'); wake(); tick(); tm = setInterval(tick, secs * 1000); }
+    function start() { if (!canWrite(function (t) { lab('GPS OFF', t); })) return; cnt = 0; bg.setAttribute('aria-pressed', 'true'); lab('GPS ON', 'attendo…'); wake(); tick(); tm = setInterval(tick, secs() * 1000); }
     bg.addEventListener('click', function () { if (tm) stop(); else start(); });
-    bi.addEventListener('click', function () {
-      secs = secs === 30 ? 60 : 30; bi.textContent = secs + ' s';
-      if (tm) { clearInterval(tm); tm = setInterval(tick, secs * 1000); }
-    });
+    $('t-sec').addEventListener('change', function () { if (tm) { clearInterval(tm); tm = setInterval(tick, secs() * 1000); } });
     document.addEventListener('visibilitychange', function () { if (tm && document.visibilityState === 'visible') wake(); });
   })();
   $('btn-start').addEventListener('click', function () {
@@ -2218,10 +2301,10 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     var b = $('btn-reset');
     if (!canWrite(say)) return;
     if (!resetArm) {
-      b.textContent = 'Confermi? Azzera tutto'; resetArm = setTimeout(function () { resetArm = null; b.textContent = 'RESTORE'; }, 4000);
+      b.textContent = 'CONFERMI'; b.setAttribute('data-state', 'armed'); resetArm = setTimeout(function () { resetArm = null; b.textContent = 'RESTORE'; b.removeAttribute('data-state'); }, 4000);
       return;
     }
-    clearTimeout(resetArm); resetArm = null; b.textContent = 'RESTORE';
+    clearTimeout(resetArm); resetArm = null; b.textContent = 'RESTORE'; b.removeAttribute('data-state');
     var jobs = allPts.map(function (q) { return db.doc('track/' + q.id).delete(); });
     ['pin', 'verbac', 'zone', 'cestino', 'sim', 'boa1', 'gate', 'fase'].forEach(function (m) { jobs.push(db.doc('meta/' + m).delete()); });
     jobs.push(db.doc('meta/beat').set({ m: 1852 }));   // beat base: 1 mn
@@ -2293,7 +2376,8 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     db.doc('meta/windspeed').onSnapshot(function (snap) {
       if (!snap.metadata.fromCache) settle();
       var w = snap.exists ? Number(snap.data().kn) : NaN;
-      wspd = isFinite(w) ? w : null;
+      var wsNew = isFinite(w) ? w : null; if (wsNew !== wspd) velManual = false;   // cambia la velocità del vento: il target KNOT la segue
+      wspd = wsNew;
       if (document.activeElement !== $('wspd-kn')) $('wspd-kn').value = wspd == null ? '' : String(wspd).replace('.', ',');
       render();
     }, function () {});
@@ -2337,15 +2421,21 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
   });
 })();
 </script>
-<div class="bk" style="padding:12px max(16px,env(safe-area-inset-left,0px)) 24px;display:flex;gap:8px;flex-wrap:wrap;font-family:system-ui,sans-serif">
-<button type="button" class="btn" id="bk-exp">Esporta dati</button>
-<button type="button" class="btn" id="bk-imp">Importa dati</button>
+<div class="bk redund" style="box-sizing:border-box;width:100%;max-width:720px;margin:0 auto;padding:12px 0 24px;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-family:system-ui,sans-serif">
+<button type="button" class="btn" id="bk-exp" style="min-height:52px;justify-content:center;font-weight:700">ESPORTA DATI</button>
+<button type="button" class="btn" id="bk-imp" style="min-height:52px;justify-content:center;font-weight:700">IMPORTA DATI</button>
 <input type="file" id="bk-file" accept=".json,application/json" hidden>
-<span id="bk-msg" class="msg"></span></div>
+<span id="bk-msg" class="msg" style="grid-column:1/-1"></span></div>
 <script>
 (function(){var m=document.getElementById('bk-msg');
 document.getElementById('bk-exp').onclick=function(){try{var b=new Blob([window.VMG_EXPORT()],{type:'application/json'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='vmg-dati-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.json';document.body.appendChild(a);a.click();a.remove();m.textContent='Copia salvata nei download.';}catch(e){m.textContent='Esportazione non riuscita.';}};
 document.getElementById('bk-imp').onclick=function(){document.getElementById('bk-file').click();};
 document.getElementById('bk-file').onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{window.VMG_IMPORT(r.result);m.textContent='Dati importati.';}catch(x){m.textContent='File non valido.';}};r.readAsText(f);};})();
+</script>
+<script>
+(function(){var d=document.querySelector('.dock');if(!d)return;function f(){document.body.style.paddingBottom=(d.offsetHeight+16)+'px';}
+f();if(window.ResizeObserver)new ResizeObserver(f).observe(d);window.addEventListener('resize',f);})();
+(function(){var t=document.getElementById('t-sec');if(!t)return;t.readOnly=true;t.setAttribute('inputmode','none');t.style.cursor='pointer';t.value='60';
+t.addEventListener('click',function(){t.value=t.value==='60'?'30':'60';t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('change',{bubbles:true}));});})();
 </script>
 
