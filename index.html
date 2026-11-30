@@ -706,13 +706,14 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
       if (rp.length === hpts.length && hpts[i] && hpts[i - 1] && (hpts[i].f % 2 === 1 || hpts[i - 1].f % 2 === 1)) continue;   // poppa: campo congelato, i tratti di poppa (e quelli che li collegano) non contano
       var refW = wind;   // riferimento per riconoscere la mura: media delle ultime tre rotazioni stimate (non il vento di partenza), così anche una rotazione grande ma graduale resta coerente
       if (out.length) { var l3 = out.slice(-3), sd3 = 0; l3.forEach(function (c) { sd3 += ((c.w - wind + 540) % 360) - 180; }); refW = wind + sd3 / l3.length; }
-      var h = hf(i), e = ((h - refW + 540) % 360) - 180, w, tk;
+      var h = hf(i); if (h == null) continue;   // tratto corto: la prua dalle coordinate non è affidabile
+      var e = ((h - refW + 540) % 360) - 180, w, tk;
       // tratto di virata (o strambata): la prua è intermedia tra le due mure, non misura il vento e non va contato
       if (Math.abs(e) <= 90) {
         if (Math.abs(e) < 0.6 * TACK_L) continue;   // più vicino al vento di quanto la barca possa andare
         if (Math.abs(e) < 0.85 * TACK_L && i >= 2 && i + 1 < rp.length) {   // tratto prima e dopo su mure opposte: è il tratto della virata
-          var eP = ((hf(i - 1) - refW + 540) % 360) - 180, eN = ((hf(i + 1) - refW + 540) % 360) - 180;
-          if (Math.abs(eP) <= 90 && Math.abs(eN) <= 90 && eP * eN < 0) continue;
+          var hP = hf(i - 1), hN = hf(i + 1);
+          if (hP != null && hN != null) { var eP = ((hP - refW + 540) % 360) - 180, eN = ((hN - refW + 540) % 360) - 180; if (Math.abs(eP) <= 90 && Math.abs(eN) <= 90 && eP * eN < 0) continue; }
         }
       } else if (Math.abs(((h - refW - 180 + 540) % 360) - 180) < 0.6 * DOWN_L) continue;   // strambata
       if (Math.abs(e) <= 90) { w = h + (e > 0 ? -1 : 1) * TACK_L; tk = e > 0 ? 'U+' : 'U-'; }
@@ -776,6 +777,10 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     return wCur;   // già comprende VER/BAC
   }
   function bearing(q) { return (Math.atan2(q.x, q.y) * 180 / Math.PI + 360) % 360; }
+  var MIN_SEG = 50;   // m: sotto questa lunghezza la prua dalle coordinate è troppo rumorosa per stimare il vento
+  function xpH(p) { var h = p && p.raw && p.raw.name === 'manuale' && p.raw.h != null ? Number(p.raw.h) : NaN; return isFinite(h) ? norm360(h) : null; }   // punto XP: vale la prua scritta
+  function segShort(P, q) { if (xpH(P[q]) != null) return false; var v = rel(P[q], P[q - 1]); return Math.hypot(v.x, v.y) < MIN_SEG; }
+  function segB(P, R, i) { var x = xpH(P[i]); return x != null ? x : bearing({ x: R[i].x - R[i - 1].x, y: R[i].y - R[i - 1].y }); }
 
   // ---- coordinate e distanze ----
   function parseCoord(str, isLat) {
@@ -1014,6 +1019,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     var rmax = 375;          // il campo è un rombo di semidiagonale 373
     var far = function (x, y, r) { rmax = Math.max(rmax, Math.hypot(x - fc.x, y - fc.y) + (r || 0)); };
     var rp = [], pp = null, cp = null;
+    var hfH = function (q) { var x = xpH(hpts[q]); if (x != null) return x; if (segShort(hpts, q)) return null; return norm360(Math.atan2(hrp[q].x - hrp[q - 1].x, -(hrp[q].y - hrp[q - 1].y)) * 180 / Math.PI + up); };   // prua del tratto: XP = prua scritta; tratti corti ignorati
     if (!s0) { zones = {}; noBoostZ = {}; Object.keys(zonesManual).forEach(function (kk) { var mz = zonesManual[kk]; if (!mz) return; zones[kk] = mz >= 4 ? mz - 2 : mz; if (mz >= 4) noBoostZ[kk] = true; }); }
     if (s0) {
       rp = pts.map(function (p) { return W(p); });
@@ -1120,7 +1126,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     var hasShift = false, sdt = 0, wn = wind;
     wtr = null; wtrRot = 0; wCur = null;
     if (hrp.length > 1 && (windStored != null || est != null)) {   // dall'ultimo tratto della storia: resta anche dopo BOA 1, CANCELLO o Clear
-      wtr = trendWind(hrp, function (q) { return norm360(Math.atan2(hrp[q].x - hrp[q - 1].x, -(hrp[q].y - hrp[q - 1].y)) * 180 / Math.PI + up); });
+      wtr = trendWind(hrp, hfH);
       wn = wtr != null ? wtr : wind;
       sdt = ((wn - wind + 540) % 360) - 180;       // >0 vento girato a destra, <0 a sinistra
       hasShift = Math.abs(sdt) >= 1;
@@ -1128,7 +1134,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     // le layline ruotano con il vento MEDIO (freccia gialla): media del vento di partenza e delle stime di ogni tratto
     var wlay = wind + verbac;   // VER/BAC indicato a mano = vento medio di partenza (freccia gialla); poi gli item lo correggono
     if (hrp.length > 1 && (windStored != null || est != null)) {
-      wlay = meanDir(wind, windSamples(hrp, function (q) { return norm360(Math.atan2(hrp[q].x - hrp[q - 1].x, -(hrp[q].y - hrp[q - 1].y)) * 180 / Math.PI + up); }, true)) + verbac;   // VER/BAC si somma alla media degli item
+      wlay = meanDir(wind, windSamples(hrp, hfH, true)) + verbac;   // VER/BAC si somma alla media degli item
     }
     if (wCur != null) wlay = wCur;   // freccia gialla = vento corrente (rotazione netta); in poppa resta il valore dell'ultimo tratto di bolina
     wlay = norm360(wlay);
@@ -1138,7 +1144,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     })();
     if (hrp.length > 1 && (windStored != null || est != null)) {
       var dynMode = regimeForce === 'PROGRESSIVO' ? 'prog' : (regimeForce === 'OSCILLANTE' ? 'osc' : null);
-      simDyn = (regimeForce && !dynMode) ? null : windDyn(windSamples(hrp, function (q) { return norm360(Math.atan2(hrp[q].x - hrp[q - 1].x, -(hrp[q].y - hrp[q - 1].y)) * 180 / Math.PI + up); }, true), dynMode);
+      simDyn = (regimeForce && !dynMode) ? null : windDyn(windSamples(hrp, hfH, true), dynMode);
       if (simDyn && hpts.length) simToff = Math.max(0, (hpts[hpts.length - 1].t - simDyn.tEnd) / 1000);
     }
     regimeAuto = hrp.length < 4 ? 'DA DEFINIRE' : (simDyn && simDyn.kind === 'prog' ? 'PROGRESSIVO' : (simDyn && simDyn.kind === 'osc' ? 'OSCILLANTE' : (regimeNz >= 2 ? 'PULSANTE' : 'STABILE')));
@@ -1205,7 +1211,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
 
     // triangolo giallo: media del vento dedotto da tutte le prue, insieme al vento di partenza
     if ((hrp.length > 1 && (windStored != null || est != null)) || verbac) {
-      var am = verbac + meanDir(wind, windSamples(hrp, function (q) { return norm360(Math.atan2(hrp[q].x - hrp[q - 1].x, -(hrp[q].y - hrp[q - 1].y)) * 180 / Math.PI + up); }, true));   // direzione media, gradi bussola
+      var am = verbac + meanDir(wind, windSamples(hrp, hfH, true));   // direzione media, gradi bussola
       var ad = ((am - wind + 540) % 360) - 180, ar = rad(ad), ao = Rp - 44 * fs;
       s += '<polygon class="svg-shift-y" points="0,0 ' + f(-12) + ',' + f(27) + ' ' + f(12) + ',' + f(27) + '" transform="translate(' + (fc.x + ao * Math.sin(ar)).toFixed(1) + ' ' + (fc.y - ao * Math.cos(ar)).toFixed(1) + ') rotate(' + ad.toFixed(1) + ')"/>';
     }
@@ -1471,6 +1477,8 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     var s0 = startPoint();
     var rp = s0 ? pts.map(function (p) { return rel(p, s0); }) : [];
     var hrp2 = s0 ? hpts.map(function (p) { return rel(p, s0); }) : [];
+    var curHd = null;   // prua dell'ultimo tratto affidabile (tra gli ultimi tre; XP: quella scritta)
+    for (var jj = rp.length - 1; jj >= 1 && jj >= rp.length - 3; jj--) { var xh = xpH(pts[jj]); if (xh != null) { curHd = xh; break; } if (!segShort(pts, jj)) { curHd = bearing({ x: rp[jj].x - rp[jj - 1].x, y: rp[jj].y - rp[jj - 1].y }); break; } }
     var total = 0, segs = [null], spd = [null], vmgs = [null], dsum = 0, tsum = 0, KN = 3600 / 1852;
     var thw = rad(layWind != null ? layWind : wind);   // vento stimato (come le layline), non quello di partenza
     var vmc = [null], bmk = beat || BEAT_DEF, mkR0 = boa1 && s0 ? rel(boa1, s0) : null, mkx = mkR0 ? mkR0.x : bmk * Math.sin(rad(up)), mky = mkR0 ? mkR0.y : bmk * Math.cos(rad(up));
@@ -1504,7 +1512,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     }
     var li = rp.length - 1;
     liveHdg = null;   // prua reale dell'ultimo tratto (dalle coordinate)
-    if (li > 0 && Math.hypot(rp[li].x - rp[li - 1].x, rp[li].y - rp[li - 1].y) >= 2) liveHdg = norm360(Math.round(bearing({ x: rp[li].x - rp[li - 1].x, y: rp[li].y - rp[li - 1].y })));
+    if (curHd != null) liveHdg = norm360(Math.round(curHd));
     if (rp.length !== lastRpN) { lastRpN = rp.length; pruaMan = null; velManual = false; }   // arriva un punto nuovo: i campi tornano ai valori istantanei
     var gs = li > 0 ? spd[li] : null;   // velocità GPS inserita, o calcolata dalle ultime due letture
     $('s-speed').textContent = fmtKn(gs);
@@ -1521,7 +1529,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     $('tack-l').textContent = pd(wz - tw); $('tack-r').textContent = pd(wz + tw);
     $('tack-lb').textContent = pd(wz + 180 - dw); $('tack-rb').textContent = pd(wz + 180 + dw);
     if (li > 0 && gs != null && gs >= 0.5 && (windStored != null || est != null)) {
-      var hd = bearing({ x: rp[li].x - rp[li - 1].x, y: rp[li].y - rp[li - 1].y });
+      var hd = curHd != null ? curHd : bearing({ x: rp[li].x - rp[li - 1].x, y: rp[li].y - rp[li - 1].y });
       var dl = ((hd - wind + 540) % 360) - 180;          // rotta rispetto alla direzione da cui viene il vento
       var tid, mir;
       if (Math.abs(dl) <= 90) {
@@ -1598,7 +1606,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     // direzione media del vento (freccia gialla): media delle stime di ogni tratto con gli angoli della polare, più il vento di partenza
     var meanW = wind + verbac, spread = 0;
     if (hrp2.length > 1 && (windStored != null || est != null)) {
-      var mvs = [verbac], msm = windSamples(hrp2, function (q) { return bearing({ x: hrp2[q].x - hrp2[q - 1].x, y: hrp2[q].y - hrp2[q - 1].y }); }, true);
+      var mvs = [verbac], msm = windSamples(hrp2, function (q) { var x = xpH(hpts[q]); if (x != null) return x; if (segShort(hpts, q)) return null; return bearing({ x: hrp2[q].x - hrp2[q - 1].x, y: hrp2[q].y - hrp2[q - 1].y }); }, true);
       msm.forEach(function (mw) { mvs.push(((mw.w - wind + 540) % 360) - 180); });
       meanW = meanDir(wind, msm) + verbac;
       spread = Math.max.apply(null, mvs) - Math.min.apply(null, mvs);   // brandeggio: differenza tra le stime estreme
@@ -1622,7 +1630,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
       var bx = rp[li].x - mkR.x, by = rp[li].y - mkR.y;   // barca rispetto alla boa
       var hu = bx * Math.sin(wr2) + by * Math.cos(wr2);       // lungo il vento (positivo = sopra la boa)
       var hv = bx * Math.cos(wr2) - by * Math.sin(wr2);       // di traverso (positivo = a destra guardando il vento)
-      var hd = bearing({ x: rp[li].x - rp[li - 1].x, y: rp[li].y - rp[li - 1].y });
+      var hd = curHd != null ? curHd : bearing({ x: rp[li].x - rp[li - 1].x, y: rp[li].y - rp[li - 1].y });
       var dl2 = ((hd - wl2 + 540) % 360) - 180;               // <0 mure a dritta, >0 mure a sinistra
       if (Math.abs(dl2) > 90) adv = 'Poppa';
       else if (hu >= 0) adv = 'Oltre la boa';
@@ -1704,9 +1712,9 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     var wdv = [], wsd = [];                           // stime di vento dai soli tratti di bolina: scarto dal vento di partenza e lato
     for (var oi = 1; oi < rp.length; oi++) {
       var odt = (pts[oi].t - pts[oi - 1].t) / 1000;
-      var oh = bearing({ x: rp[oi].x - rp[oi - 1].x, y: rp[oi].y - rp[oi - 1].y });
+      var oh = segB(pts, rp, oi);
       var od = ((oh - wind + 540) % 360) - 180;
-      if (Math.abs(od) > 90 || !isFinite(odt) || odt < 1) { wdv.push(null); wsd.push(0); continue; }
+      if (Math.abs(od) > 90 || !isFinite(odt) || odt < 1 || segShort(pts, oi)) { wdv.push(null); wsd.push(0); continue; }
       wdv.push(((oh + (od > 0 ? -1 : 1) * TACK_L - wind + 540) % 360) - 180);
       wsd.push(od < 0 ? 1 : -1);                      // +1 mura a dritta, −1 mura a sinistra
     }
@@ -1736,9 +1744,9 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
       var bds = [];
       for (var gi = 1; gi < rp.length; gi++) {
         var gdt = (pts[gi].t - pts[gi - 1].t) / 1000;
-        var gh = bearing({ x: rp[gi].x - rp[gi - 1].x, y: rp[gi].y - rp[gi - 1].y });
+        var gh = segB(pts, rp, gi);
         var gd = ((gh - wind + 540) % 360) - 180;
-        if (Math.abs(gd) > 90 || !isFinite(gdt) || gdt < 1) continue;
+        if (Math.abs(gd) > 90 || !isFinite(gdt) || gdt < 1 || segShort(pts, gi)) continue;
         var gok = (gd < 0) === (meanShift > 0), tk = gd < 0 ? 1 : -1;
         var lb = bds[bds.length - 1];
         if (!lb || lb.tk !== tk) { lb = { tk: tk, good: gok, len: 0, t: 0 }; bds.push(lb); }
@@ -1786,7 +1794,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
       if (A9 <= 5) { tLato = 'CONTINUA · arrivo al cancello'; }
       else {
         var hd9 = null, dev9 = 0;
-        if (rp.length > 1) { hd9 = bearing({ x: rp[rp.length - 1].x - rp[rp.length - 2].x, y: rp[rp.length - 1].y - rp[rp.length - 2].y }); dev9 = ((hd9 - (wcc + 180) + 540) % 360) - 180; }
+        if (rp.length > 1) { hd9 = curHd != null ? curHd : bearing({ x: rp[rp.length - 1].x - rp[rp.length - 2].x, y: rp[rp.length - 1].y - rp[rp.length - 2].y }); dev9 = ((hd9 - (wcc + 180) + 540) % 360) - 180; }
         var sg9 = hd9 == null ? 0 : (dev9 < 0 ? 1 : -1);   // +1 sta andando a destra del campo, −1 a sinistra
         if (Pside && sg9 && span9 > 50) {
           var lat9 = bp.x - (st9.x + (gW9.x - st9.x) * (st9.y - bp.y) / span9), T9 = Pside * 0.25 * span9, tol9 = 0.1 * span9;
@@ -1875,7 +1883,8 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     var nb = 0, nm = 0;
     if (windStored != null || est != null) {
       for (var bi = 1; bi < rp.length; bi++) {
-        var bh = bearing({ x: rp[bi].x - rp[bi - 1].x, y: rp[bi].y - rp[bi - 1].y });
+        if (segShort(pts, bi)) continue;
+        var bh = segB(pts, rp, bi);
         var bd = ((bh - wind + 540) % 360) - 180;
         if (Math.abs(bd) > 90) continue;
         if (Math.abs(meanShift) < 3) continue;
@@ -1898,7 +1907,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
       // variazione di vento tra tratti sullo stesso bordo (segno = vento: + a destra, − a sinistra) e somma per bordo; sulla virata ↻
       var dW = [], sW = [], pW = null, pK = null, bsum = 0;
       for (var rb = 1; rb < pts.length; rb++) {
-        var bh = bearing({ x: rp[rb].x - rp[rb - 1].x, y: rp[rb].y - rp[rb - 1].y }), be = ((bh - wind + 540) % 360) - 180, bw, bk;
+        var bh = segB(pts, rp, rb), be = ((bh - wind + 540) % 360) - 180, bw, bk;
         if (Math.abs(be) <= 90) { bw = bh + (be > 0 ? -1 : 1) * TACK_L; bk = be > 0 ? 'U+' : 'U-'; }
         else { var be2 = ((bh - wind - 180 + 540) % 360) - 180; bw = bh - 180 + (be2 > 0 ? -1 : 1) * DOWN_L; bk = be2 > 0 ? 'D+' : 'D-'; }
         if (pK === bk) { dW[rb] = ((bw - pW + 540) % 360) - 180; bsum += dW[rb]; } else { dW[rb] = pK === null ? null : 'T'; bsum = 0; }
@@ -1906,7 +1915,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
       }
       var sgd = function (v) { v = Math.round(v); return (v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(v) + '°'; };
       for (var r = pts.length - 1; r >= 1; r--) {
-        var hr = norm360(Math.round(bearing({ x: rp[r].x - rp[r - 1].x, y: rp[r].y - rp[r - 1].y })));
+        var hr = norm360(Math.round(segB(pts, rp, r)));
         var vm = vmgs[r];
         var lr = legInfo[r], sg = function (v) { return (v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(Math.round(v)) + '°'; };
         var rot = lr && lr.c ? lr.c + ' ' + (lr.d == null ? '–' : sg(lr.d)) + ' Σ ' + sg(sumAt[r] || 0) : '–';
