@@ -568,10 +568,10 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
       <span class="tcap tc1">5 gradi</span><span class="tcap tc3">Prua</span><span class="tcap tc4">Knot</span><span class="tcap tc5">Time</span>
       <button type="button" class="btn prua-b pm-m" id="prua-m" aria-label="Prua meno 5 gradi">−</button>
       <button type="button" class="btn prua-b pm-p" id="prua-p" aria-label="Prua più 5 gradi">+</button>
-      <input id="t-prua" class="mono" type="text" inputmode="decimal" placeholder="—" aria-label="Prua in gradi" readonly>
+      <input id="t-prua" class="mono" type="text" inputmode="numeric" placeholder="—" aria-label="Prua in gradi">
       <input id="t-vel" class="mono" type="text" inputmode="decimal" placeholder="—" aria-label="Velocità in nodi">
       <input id="t-sec" class="mono" type="text" inputmode="none" value="1'" data-sec="60" readonly aria-label="Tempo: 1 o 2 minuti">
-      <div class="tside"><button type="button" class="btn primary" id="btn-add">NEW</button><div class="trg trgh" id="d-trgh" aria-label="Prua target"><b id="d-trg-dx">DX –</b><b id="d-trg-sx">SX –</b></div></div>
+      <div class="tside"><button type="button" class="btn primary" id="btn-add">XP</button><div class="trg trgh" id="d-trgh" aria-label="Prua target"><b id="d-trg-dx">DX –</b><b id="d-trg-sx">SX –</b></div></div>
     </div>
     <button type="button" class="btn primary" id="btn-start" hidden style="flex:1 1 100%">Carica</button>
     <button type="button" class="btn" id="btn-clear">Clear</button>
@@ -896,7 +896,9 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
   var zoomAuto = true, zoomOn = false;   // zoom automatico vicino alla boa: entra sotto 75 m, esce sopra 100 m
   var viraOn = false;
   function buzz() { try { if (window.VMG_STANDALONE && navigator.vibrate) navigator.vibrate([350, 120, 350, 120, 350]); } catch (e) {} }
-  setInterval(function () { if (viraOn) buzz(); }, 8000);
+  var viraN = 0, viraAck = false, viraLastRp = -1;
+  setInterval(function () { if (viraOn && !viraAck && viraN < 3) { viraN++; buzz(); } }, 8000);   // al massimo tre ripetizioni
+  document.addEventListener('pointerdown', function () { viraAck = true; try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {} }, true);   // un tocco qualsiasi ferma la vibrazione
   var simOn = false, TACK_PEN = 10;   // secondi persi a ogni virata
   function simRun(k, x0, y0, firstTack, sgn, down, dest) {   // down: poppa verso dest {x,y} in metri; altrimenti bolina verso la boa
       // sgn: se dato, tra il 40% del bolina e la boa deve stare dal lato sgn dell'asse della boa (percorso opposto)
@@ -1507,6 +1509,9 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
           }
         }
         if (gpsKn != null && rawKn > 0.3) vg *= gpsKn / rawKn;   // la direzione resta quella delle coordinate (prua), il modulo è la velocità GPS
+        var xh9 = xpH(pts[i]);
+        if (xh9 != null && gpsKn != null) vg = gpsKn * Math.cos(rad(xh9) - thw);   // punto XP: VMG dalla prua e dai nodi scritti
+        else if (xh9 == null && segShort(pts, i)) vg = null;   // tratto corto (barca ferma, GPS che balla): VMG inaffidabile
         vmgs.push(vg); vmc.push(isC);
       } else { spd.push(null); vmgs.push(null); vmc.push(false); }
     }
@@ -1514,7 +1519,9 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     liveHdg = null;   // prua reale dell'ultimo tratto (dalle coordinate)
     if (curHd != null) liveHdg = norm360(Math.round(curHd));
     if (rp.length !== lastRpN) { lastRpN = rp.length; pruaMan = null; velManual = false; }   // arriva un punto nuovo: i campi tornano ai valori istantanei
-    var gs = li > 0 ? spd[li] : null;   // velocità GPS inserita, o calcolata dalle ultime due letture
+    var lj = li; while (lj > 1 && xpH(pts[lj]) != null) lj--;   // ultimo punto non XP: VEL e VMG mostrano la velocità GPS vera, non i nodi scritti nell'XP
+    if (xpH(pts[lj]) != null) lj = li;
+    var gs = li > 0 ? spd[lj] : null;   // velocità GPS inserita, o calcolata dalle ultime due letture
     $('s-speed').textContent = fmtKn(gs);
     var tB = wspd != null ? lerpTab(UPS, wspd) : null, tP = wspd != null ? lerpTab(DNS, wspd) : null;   // target di polare a questa velocità del vento
     $('d-trgb-v').textContent = tB != null && isFinite(tB) ? tB.toFixed(1).replace('.', ',') : '–';
@@ -1574,8 +1581,8 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     $('vira-n').textContent = up3 ? 'VIRA' : 'STRAMBA';
     $('s-up').textContent = wEff != null ? fmtKn(lerpTab(UPS, wEff)) : '–';
     $('s-dn').textContent = wEff != null ? fmtKn(lerpTab(DNS, wEff)) : '–';
-    $('d-vmg-v').textContent = li > 0 && vmgs[li] != null && isFinite(vmgs[li]) ? (vmgs[li] >= 0 ? '+' : '−') + Math.abs(vmgs[li]).toFixed(1).replace('.', ',') : '–';
-    $('s-vmg').textContent = li > 0 && vmgs[li] != null ? (vmgs[li] >= 0 ? '+' : '−') + fmtKn(Math.abs(vmgs[li])) : '–';
+    $('d-vmg-v').textContent = li > 0 && vmgs[lj] != null && isFinite(vmgs[lj]) ? (vmgs[lj] >= 0 ? '+' : '−') + Math.abs(vmgs[lj]).toFixed(1).replace('.', ',') : '–';
+    $('s-vmg').textContent = li > 0 && vmgs[lj] != null ? (vmgs[lj] >= 0 ? '+' : '−') + fmtKn(Math.abs(vmgs[lj])) : '–';
     if (gm.comm && gm.pin && rp.length) {
       var ql = rp[rp.length - 1];
       var along = ql.x * Math.sin(rad(up)) + ql.y * Math.cos(rad(up));   // avanzamento lungo il beat, dalla linea
@@ -1853,8 +1860,9 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     $('verdict').setAttribute('data-v', fl.length ? (vTxt === 'VIRA' || vTxt === 'STRAMBA' ? 'vira' : 'continua') : '');
     $('verdict').setAttribute('data-w', layWarn ? '1' : '0');
     var nowVira = fl.length > 0 && (vTxt === 'VIRA' || vTxt === 'STRAMBA');   // vibrazione (telefono): appena serve virare e poi ogni 8 s finché resta VIRA
-    if (nowVira && !viraOn) buzz();
-    viraOn = nowVira;
+    if (nowVira && (!viraOn || rp.length !== viraLastRp)) { viraN = 1; viraAck = false; buzz(); }   // inizio VIRA, o punto nuovo e ancora VIRA
+    if (!nowVira) viraN = 0;
+    viraOn = nowVira; viraLastRp = rp.length;
     var why = [];
     if (fLato === true) why.push('SALTI DI VENTO: ' + tLato.replace(/^VIRA · /, '')); else if (fLato === false) why.push('salti di vento: ' + tLato.replace(/^CONTINUA · /, '').toLowerCase());
     if (fVmg === true) why.push('VMG bassa'); else if (fVmg === false) why.push('VMG ok');
@@ -1907,6 +1915,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
       // variazione di vento tra tratti sullo stesso bordo (segno = vento: + a destra, − a sinistra) e somma per bordo; sulla virata ↻
       var dW = [], sW = [], pW = null, pK = null, bsum = 0;
       for (var rb = 1; rb < pts.length; rb++) {
+        if (segShort(pts, rb)) { dW[rb] = null; sW[rb] = bsum; continue; }   // tratto corto: prua casuale, niente "virata"
         var bh = segB(pts, rp, rb), be = ((bh - wind + 540) % 360) - 180, bw, bk;
         if (Math.abs(be) <= 90) { bw = bh + (be > 0 ? -1 : 1) * TACK_L; bk = be > 0 ? 'U+' : 'U-'; }
         else { var be2 = ((bh - wind - 180 + 540) % 360) - 180; bw = bh - 180 + (be2 > 0 ? -1 : 1) * DOWN_L; bk = be2 > 0 ? 'D+' : 'D-'; }
@@ -2242,7 +2251,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     var pr = $('t-prua');
     if (sugg) {
       var h = pruaMan != null ? pruaMan : (liveHdg != null ? liveHdg : norm360(Math.round(sugg.h) + (pruaOff || 0)));   // prua reale (istantanea) se c'è, altrimenti la prua suggerita
-      pr.value = String(h);
+      if (document.activeElement !== pr) pr.value = String(h);   // non sovrascrive mentre scrivi
       var d = ((sugg.wl - h + 540) % 360) - 180;   // vento da sinistra della prua = mura SX
       pr.setAttribute('data-mura', d < 0 ? 'sx' : 'dx');
       if (!velManual) $('t-vel').value = (liveKn != null ? liveKn : sugg.kn).toFixed(1).replace('.', ',');   // velocità GPS se c'è, altrimenti target di polare
@@ -2257,6 +2266,16 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
   $('prua-m').addEventListener('click', function () { pruaStep(-5); });
   $('prua-p').addEventListener('click', function () { pruaStep(5); });
   $('t-vel').addEventListener('input', function () { velManual = true; });
+  (function () {   // PRUA: si può scrivere il numero (0–359) oltre ai pulsanti − e +
+    var pr = $('t-prua');
+    pr.addEventListener('focus', function () { try { pr.select(); } catch (e) {} });
+    pr.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); pr.blur(); } });
+    pr.addEventListener('change', function () {
+      var v = parseFloat(String(pr.value).replace(',', '.'));
+      if (!isFinite(v)) { pruaMan = null; render(); return; }
+      pruaMan = norm360(Math.round(v)); pr.value = String(pruaMan); render();
+    });
+  })();
   (function () {   // TIME: solo 1' o 2' (60 o 120 secondi), si cambia con un tocco
     var t = $('t-sec'); t.readOnly = true; t.setAttribute('inputmode', 'none'); t.style.cursor = 'pointer'; t.dataset.sec = '60'; t.value = "1'";
     t.addEventListener('click', function () { var two = t.dataset.sec === '60'; t.dataset.sec = two ? '120' : '60'; t.value = two ? "2'" : "1'"; t.dispatchEvent(new Event('input', { bubbles: true })); t.dispatchEvent(new Event('change', { bubbles: true })); });
@@ -2306,7 +2325,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
     function secs() { var v = secOf(); return isFinite(v) ? Math.min(3600, Math.max(10, v)) : 60; }   // intervallo = campo TIME (minimo 10 s)
     function lab(t, sub) { bg.textContent = t; if (sub) { var sm = document.createElement('small'); sm.textContent = sub; bg.appendChild(sm); } }
     var ac = null;
-    function beep() { try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); var o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = 1000; o.connect(g); g.connect(ac.destination); var t = ac.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18); o.start(t); o.stop(t + 0.2); } catch (e) {} }   // bip breve a ogni punto GPS registrato
+    function beep() { try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); var t0 = ac.currentTime; [0, 0.13].forEach(function (dt) { var o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = 2400; o.connect(g); g.connect(ac.destination); var t = t0 + dt; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09); o.start(t); o.stop(t + 0.1); }); } catch (e) {} }   // due bip acuti a ogni punto GPS registrato
     function wake() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { lock = l; }, function () {}); } catch (e) {} }
     function tick() {
       if (busy) return; busy = true;
@@ -2320,7 +2339,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
         if (windStored != null || est != null) doc.wd = wind;
         db.doc('track/p' + String(n).padStart(3, '0')).set(doc);
         beep();
-        cnt++; if (bg.getAttribute('aria-pressed') === 'true') lab('GPS ON', cnt + ' · ±' + doc.acc + ' m');
+        cnt++; if (bg.getAttribute('aria-pressed') === 'true') lab('GPS ON', cnt + ' · ±' + doc.acc + ' m' + (doc.acc > 30 ? ' · SCARSA' : ''));
       }, function (e) {
         busy = false;
         if (bg.getAttribute('aria-pressed') === 'true') lab('GPS ON', e && e.code === 1 ? 'permesso negato' : 'nessun segnale');
