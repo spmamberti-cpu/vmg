@@ -2750,10 +2750,12 @@ body { padding-block: 4px 0; }
     var ac = null;
     function beep() { try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); var t0 = ac.currentTime; [0, 0.13].forEach(function (dt) { var o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = 2400; o.connect(g); g.connect(ac.destination); var t = t0 + dt; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09); o.start(t); o.stop(t + 0.1); }); } catch (e) {} }   // due bip acuti a ogni punto GPS registrato
     function wake() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { lock = l; }, function () {}); } catch (e) {} }
+    function farOut(pos) { if (!gm.comm) return false; var R = 6371000, p1 = gm.comm.lat * Math.PI / 180, p2 = pos.coords.latitude * Math.PI / 180, dl = (pos.coords.longitude - gm.comm.lon) * Math.PI / 180, dp = p2 - p1, a = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2); return 2 * R * Math.asin(Math.sqrt(a)) > 3704; }   // oltre 2 miglia dalla barca = fuori campo
     function tick() {
       if (busy) return; busy = true;
       navigator.geolocation.getCurrentPosition(function (pos) {
         busy = false;
+        if (farOut(pos)) { if (bg.getAttribute('aria-pressed') === 'true') lab('GPS ON', 'FUORI CAMPO · oltre 2 MN'); return; }
         var n = allPts.reduce(function (mx, q) { return Math.max(mx, q.n || 0); }, 0) + 1;
         var doc = { n: n, t: new Date(pos.timestamp || Date.now()).toISOString(), lat: pos.coords.latitude, lon: pos.coords.longitude, acc: Math.max(1, Math.round(pos.coords.accuracy || 5)), name: 'gps' };
         if (pos.coords.speed != null && isFinite(pos.coords.speed) && pos.coords.speed >= 0) doc.sog = Math.round(pos.coords.speed * 3600 / 1852 * 100) / 100;   // nodi, dal GPS
@@ -2772,6 +2774,7 @@ body { padding-block: 4px 0; }
       if (!tm) return false;
       var fromVira = !!window.VMG_vira;
       navigator.geolocation.getCurrentPosition(function (pos) {
+        if (farOut(pos)) { flash('Fuori campo (oltre 2 MN dalla barca)'); return; }
         var n = allPts.reduce(function (mx, q) { return Math.max(mx, q.n || 0); }, 0) + 1;
         var doc = { n: n, t: new Date().toISOString(), lat: pos.coords.latitude, lon: pos.coords.longitude, acc: Math.max(1, Math.round(pos.coords.accuracy || 5)), name: 'manuale', h: pr, sog: Math.round(kn * 100) / 100, f: fase };
         if (fromVira) doc.v = 1;
@@ -2784,6 +2787,7 @@ body { padding-block: 4px 0; }
     };
     window.VMG_gpsXP = function (flash) {   // XP: punto con sole coordinate GPS, come un punto automatico; il conto alla rovescia riparte
       navigator.geolocation.getCurrentPosition(function (pos) {
+        if (farOut(pos)) { flash('Fuori campo (oltre 2 MN dalla barca)'); return; }
         var n = allPts.reduce(function (mx, q) { return Math.max(mx, q.n || 0); }, 0) + 1;
         var doc = { n: n, t: new Date().toISOString(), lat: pos.coords.latitude, lon: pos.coords.longitude, acc: Math.max(1, Math.round(pos.coords.accuracy || 5)), name: 'gps', f: fase };
         if (wspd != null) doc.tws = wspd;
@@ -3004,6 +3008,10 @@ body { padding-block: 4px 0; }
 .dock .testrow.mv #btn-gps{grid-column:1/3;height:40px}
 #t-sugg{display:none!important}
 .dock .testrow .rpd{align-self:center;font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.vrow .eta{background:#E5171F!important;border-color:#E5171F!important;color:#fff!important}
+.vrow .eta small,.vrow .eta b{color:#fff!important}
+.vrow .eta small{font-size:.7rem!important;letter-spacing:.12em}
+.vrow .eta b{font-size:1.9rem!important;line-height:1.05}
 </style>
 <script>
 (function(){
