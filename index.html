@@ -3045,8 +3045,12 @@ document.addEventListener('click',function(e){var tg=e.target&&e.target.closest?
  e.stopPropagation();e.preventDefault();if(tg.id==='prua-m')setIv(step(-1));else if(tg.id==='prua-p')setIv(step(1));},true);
 show();
 setInterval(function(){
- var l=q('eta-l'),v=q('eta-v');if(!l||!v)return;l.textContent='COUNT';
- var n=window.VMG_next;if(n){var r=Math.max(0,Math.round((n-Date.now())/1000));v.textContent=Math.floor(r/60)+':'+('0'+(r%60)).slice(-2);}else v.textContent='–';
+ var box=q('eta');if(!box)return;var l=q('cnt-l'),v=q('cnt-v');
+ if(!v){var ol=q('eta-l'),ov=q('eta-v');if(ol)ol.style.display='none';if(ov)ov.style.display='none';
+  l=document.createElement('small');l.id='cnt-l';l.textContent='COUNT';v=document.createElement('b');v.id='cnt-v';box.appendChild(l);box.appendChild(v);}
+ var ol2=q('eta-l'),ov2=q('eta-v');if(ol2&&ol2.style.display!=='none')ol2.style.display='none';if(ov2&&ov2.style.display!=='none')ov2.style.display='none';
+ var n=window.VMG_next,t;if(n){var r=Math.max(0,Math.ceil((n-Date.now())/1000));t=Math.floor(r/60)+':'+('0'+(r%60)).slice(-2);}else t='–';
+ if(v.textContent!==t)v.textContent=t;
 },250);
 })();
 </script>
@@ -3115,7 +3119,15 @@ function setOn(v){on=v;st.on=v;mc.setAttribute('aria-pressed',v?'true':'false');
  lastEv=0;setTimeout(function(){if(on&&!lastEv)startSensor();},1500);setTimeout(function(){if(on&&!lastEv)toast('BUSSOLA: NESSUN SEGNALE. CHROME ⋮ › IMPOSTAZIONI › IMPOSTAZIONI SITO › SENSORI DI MOVIMENTO: CONSENTI. SENZA SEGNALE USO L\'ANGOLO IMPOSTATO');},4000);
  go();try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){DeviceOrientationEvent.requestPermission().catch(function(){});}}catch(e){}
  rd();}
-mc.addEventListener('click',function(){setOn(!on);});
+var lastClk=0,prevOn=false,prevHdg=null;
+function setWind(h){var i=document.getElementById('wind-deg'),f=document.getElementById('wind-form');if(!i||!f)return false;
+ i.value=String(Math.round(h)%360);try{f.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}));}catch(e){return false;}return true;}
+mc.addEventListener('click',function(){var now=Date.now();
+ if(lastClk&&now-lastClk<450){lastClk=0;setOn(prevOn);
+  if(prevOn&&prevHdg!=null){st.hdg=prevHdg;last=prevHdg;if(setWind(prevHdg))toast('VENTO IMPOSTATO '+('00'+(Math.round(prevHdg)%360)).slice(-3)+'° DA BUSSOLA');}
+  else toast('MC: NESSUN ANGOLO DISPONIBILE (BUSSOLA SPENTA O SENZA SEGNALE)');
+  return;}
+ lastClk=now;prevOn=on;prevHdg=st.hdg;setOn(!on);});
 setInterval(function(){if(!on)return;if(Date.now()-lastEv>3000){if(st.hdg!=null){st.hdg=null;mc.setAttribute('data-nosig','1');lastDraw=0;rd();}}},1000);
 if(on){mc.setAttribute('data-nosig','1');listen();setTimeout(function(){if(on&&!lastEv)startSensor();},1500);setTimeout(function(){if(on&&!lastEv)toast('BUSSOLA: NESSUN SEGNALE. CHROME ⋮ › IMPOSTAZIONI › IMPOSTAZIONI SITO › SENSORI DI MOVIMENTO: CONSENTI');},4000);}
 })();
