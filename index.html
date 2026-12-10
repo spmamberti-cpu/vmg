@@ -986,8 +986,8 @@ body { padding-block: 4px 0; }
     for (var li2 = 0; li2 < 4; li2++) {
             // stesse coordinate sui lati bassi, in carattere normale (non grassetto)
       var pl2 = ptL(s0 + DL * (li2 - 2 + 0.5), c0 + 2 * DL + 20), pn2 = ptL(s0 + 2 * DL + 20, c0 + DL * (li2 - 2 + 0.5));
-      g += '<text class="bg-zone-t" style="font-size:24px;font-weight:400" text-anchor="middle" dominant-baseline="central" x="' + pl2.x.toFixed(1) + '" y="' + pl2.y.toFixed(1) + '">' + 'ABCD'.charAt(li2) + '</text>';
-      g += '<text class="bg-zone-t" style="font-size:24px;font-weight:400" text-anchor="middle" dominant-baseline="central" x="' + pn2.x.toFixed(1) + '" y="' + pn2.y.toFixed(1) + '">' + (li2 + 1) + '</text>';
+      g += '<text class="bg-zone-t" style="font-size:32px;font-weight:500" text-anchor="middle" dominant-baseline="central" x="' + pl2.x.toFixed(1) + '" y="' + pl2.y.toFixed(1) + '">' + 'ABCD'.charAt(li2) + '</text>';
+      g += '<text class="bg-zone-t" style="font-size:32px;font-weight:500" text-anchor="middle" dominant-baseline="central" x="' + pn2.x.toFixed(1) + '" y="' + pn2.y.toFixed(1) + '">' + (li2 + 1) + '</text>';
     }
     g += seg(317.5, 317.5, 503.5, 317.5);
     g += seg(317.4, 876.4, 503.6, 876.4);
@@ -1001,7 +1001,7 @@ body { padding-block: 4px 0; }
   var regimeForce = (function () { try { var v = localStorage.getItem('vmg-regime'); return v && ['STABILE', 'PROGRESSIVO', 'OSCILLANTE', 'INSTABILE', 'PULSANTE'].indexOf(v) >= 0 ? v : null; } catch (e) { return null; } })(), regimeAuto = '', regimeNz = 0, REGIMI = ['STABILE', 'PROGRESSIVO', 'OSCILLANTE', 'INSTABILE', 'PULSANTE'];   // regime del vento: forzato dal pulsante o automatico
   var simDyn = null, simToff = 0;   // dinamica del vento per la simulazione; secondi dall'ultimo tratto di bolina
   var simMaxB = 4;   // bordi massimi della simulazione (3, 4 o 5)
-  var zoomAuto = false, zoomOn = false, zoomMan = false;   // zoom automatico vicino alla boa: entra sotto 75 m, esce sopra 100 m
+  var zoomAuto = false, zoomOn = false, zoomMan = 0;   // zoom automatico vicino alla boa: entra sotto 75 m, esce sopra 100 m
   var viraOn = false;
   function buzz() { try { if (window.VMG_STANDALONE && navigator.vibrate) navigator.vibrate([350, 120, 350, 120, 350]); } catch (e) {} }
   var viraN = 0, viraAck = false, viraLastRp = -1;
@@ -1276,9 +1276,9 @@ body { padding-block: 4px 0; }
     (function () {   // ZOOM manuale: finestra 3 volte piu' piccola, centrata sulla barca (ultimo punto)
       if (!zoomMan) return;
       var bt = rp.length ? rp[rp.length - 1] : (gm.comm ? { x: XC, y: YL } : null); if (!bt) return;
-      var win = vs / 3, wm = win / k, bar;
+      var win = vs / [1, 1.5, 2][zoomMan], wm = win / k, bar;
       if (wm >= 400) bar = 100; else { var b0 = wm / 4, p0 = Math.pow(10, Math.floor(Math.log10(b0))), m0 = b0 / p0; bar = (m0 >= 5 ? 5 : m0 >= 2 ? 2 : 1) * p0; }
-      zm = { H: wm / 2, bar: bar, dx: 0, dy: 0 }; vs = win; vx = bt.x - vs / 2; vy = bt.y - vs / 2; fs = vs / 800;
+      zm = { H: wm / 2, bar: bar, dx: 0, dy: 0 }; vs = win; vx = bt.x - vs / 2; vy = bt.y - vs / 2; fs = vs / 800 * [1, 1.2, 1.35][zoomMan];   // con lo zoom barche, boe, cerchi e numeri restano grandi (piu' del normale)
     })();
     var f = function (n) { return (n * fs).toFixed(1); };
 
@@ -1374,15 +1374,17 @@ body { padding-block: 4px 0; }
     s += '</g></g>';
 
     // goniometro trasparente: solo tacche nere e numeri ogni 10 gradi, nord in alto
+    var mcRef = (window.VMG_mc && window.VMG_mc.on && window.VMG_mc.hdg != null) ? window.VMG_mc.hdg : wind, mcD = wind - mcRef;   // MC: l'anello ruota con la bussola, se non arriva resta l'angolo impostato (vento)
     for (var ga = 0; ga < 360; ga += 5) {
       var big = ga % 10 === 0;
       var gl = (big ? 13 : 7) * fs;
-      var gr = rad(ga - wind), gs = Math.sin(gr), gc = Math.cos(gr);   // il goniometro ruota con il vento
+      var gr = rad(ga - mcRef), gs = Math.sin(gr), gc = Math.cos(gr);   // il goniometro ruota con il vento
       s += '<line class="' + (big ? 'svg-tick' : 'svg-tick5') + '" x1="' + (fc.x + (Rp - gl) * gs).toFixed(1) + '" y1="' + (fc.y - (Rp - gl) * gc).toFixed(1) + '" x2="' + (fc.x + Rp * gs).toFixed(1) + '" y2="' + (fc.y - Rp * gc).toFixed(1) + '"/>';
-      if (big) s += '<text class="svg-text svg-num" style="font-size:' + f(17.5) + 'px" text-anchor="middle" dominant-baseline="central" x="' + (fc.x + (Rp + 25 * fs) * gs).toFixed(1) + '" y="' + (fc.y - (Rp + 25 * fs) * gc).toFixed(1) + '">' + ga + '</text>';
+      if (big) s += '<text class="svg-text svg-num" style="font-size:' + f(27) + 'px" text-anchor="middle" dominant-baseline="central" x="' + (fc.x + (Rp + 33 * fs) * gs).toFixed(1) + '" y="' + (fc.y - (Rp + 33 * fs) * gc).toFixed(1) + '">' + ga + '</text>';
     }
 
     // triangolo del salto di vento sul goniometro (verde = girato a destra, rosso = a sinistra)
+    if (mcD) s += '<g transform="rotate(' + mcD.toFixed(1) + ' ' + fc.x.toFixed(1) + ' ' + fc.y.toFixed(1) + ')">';
     if (hasShift) {
       if (Math.abs(sdt) >= 1) {
         var sr = rad(sdt), ro = Rp - 14 * fs;
@@ -1399,6 +1401,7 @@ body { padding-block: 4px 0; }
       yelPt = { x: fc.x + ao * Math.sin(ar) - f(18) * Math.sin(ar), y: fc.y - ao * Math.cos(ar) + f(18) * Math.cos(ar) };
     }
 
+    if (mcD) s += '</g>';
     // cancello: anello arancione dove è stato memorizzato (tratteggiato = posizione provvisoria, durante la prima poppa)
     if (gm.comm && (gate || fase % 2 === 1)) {
       var gW = gate ? W(gate) : { x: SX, y: YL };
@@ -1667,7 +1670,7 @@ body { padding-block: 4px 0; }
         }
       }
       s += '<circle class="svg-acc" cx="' + rp[last].x.toFixed(1) + '" cy="' + rp[last].y.toFixed(1) + '" r="' + Math.max((pts[last].acc || 0) * k, 12 * fs).toFixed(1) + '"/>';
-      for (var nl = 0; nl <= last; nl++) s += '<text class="svg-text" style="font-size:' + f(18) + 'px;font-weight:600" x="' + (rp[nl].x + 9 * fs).toFixed(1) + '" y="' + (rp[nl].y - 9 * fs).toFixed(1) + '">' + pts[nl].n + '</text>';
+      for (var nl = 0; nl <= last; nl++) s += '<text class="svg-text" style="font-size:' + f(27) + 'px;font-weight:700" x="' + (rp[nl].x + 11 * fs).toFixed(1) + '" y="' + (rp[nl].y - 9 * fs).toFixed(1) + '">' + pts[nl].n + '</text>';
       if (last > 0 && (windStored != null || est != null)) {
         // prua sull'altra mura: linea sottile grigia tratteggiata dalla punta della freccia
         var h1 = norm360(Math.atan2(rp[last].x - rp[last - 1].x, -(rp[last].y - rp[last - 1].y)) * 180 / Math.PI + up);   // prua bussola dell'ultimo tratto
@@ -1699,7 +1702,7 @@ body { padding-block: 4px 0; }
     s += '<line class="svg-north-line" x1="12" y1="30" x2="' + (12 + bl).toFixed(1) + '" y2="30"/>';
     s += '<line class="svg-north-line" x1="12" y1="24" x2="12" y2="36"/>';
     s += '<line class="svg-north-line" x1="' + (12 + bl).toFixed(1) + '" y1="24" x2="' + (12 + bl).toFixed(1) + '" y2="36"/>';
-    s += '<text class="svg-text" style="font-size:14px" x="12" y="18">' + (zm ? zm.bar : cellM) + ' m</text>';
+    s += '<text class="svg-text" style="font-size:21px" x="12" y="20">' + (zm ? zm.bar : cellM) + ' m</text>';
     s += '</g>';
 
     s += '</svg>';
@@ -1833,6 +1836,7 @@ body { padding-block: 4px 0; }
     window.VMG_man = { ev: manEv, vira: manVira };
   }
 
+  window.VMG_render = function () { render(); };
   function render() {
     recompute();
     applyPolar();
@@ -2556,7 +2560,7 @@ body { padding-block: 4px 0; }
     render();
   });
   $('btn-zoom').addEventListener('click', function () {
-    zoomMan = !zoomMan; $('btn-zoom').setAttribute('aria-pressed', zoomMan ? 'true' : 'false'); render();
+    zoomMan = (zoomMan + 1) % 3; $('btn-zoom').setAttribute('aria-pressed', zoomMan ? 'true' : 'false'); $('btn-zoom').setAttribute('data-z', String(zoomMan)); render();
   });
   $('btn-sim').addEventListener('click', function () {
     if (simOn) {   // secondo tocco: cancella la simulazione
@@ -3012,6 +3016,9 @@ body { padding-block: 4px 0; }
 .vrow .eta small,.vrow .eta b{color:#fff!important}
 .vrow .eta small{font-size:.7rem!important;letter-spacing:.12em}
 .vrow .eta b{font-size:1.9rem!important;line-height:1.05}
+#btn-zoom,#btn-mc{width:38px!important;height:38px!important;min-width:0!important;min-height:0!important;padding:0!important;flex:0 0 38px;font-weight:800;font-size:1rem;display:inline-flex;align-items:center;justify-content:center}
+#btn-mc[aria-pressed="true"]{background:#C6E000;color:#1B2200;border-color:#C6E000}
+#btn-mc[data-nosig="1"]{opacity:.55}
 </style>
 <script>
 (function(){
@@ -3024,17 +3031,18 @@ setInterval(upd,400);document.addEventListener('DOMContentLoaded',upd);
 <script>
 (function(){
 function q(i){return document.getElementById(i)}
-var MIN=30,MAX=300,iv=60;
-try{var x=parseInt(localStorage.getItem('vmg-int'),10);if(isFinite(x)&&x>=MIN&&x<=MAX)iv=Math.round(x/30)*30;}catch(e){}
+var STEPS=[30,60,90,120,150,300,450,600,750,900],iv=60;
+try{var x=parseInt(localStorage.getItem('vmg-int'),10);if(isFinite(x)){iv=STEPS.reduce(function(b,v){return Math.abs(v-x)<Math.abs(b-x)?v:b;},STEPS[1]);}}catch(e){}
 function fmt(v){return Math.floor(v/60)+"'"+('0'+(v%60)).slice(-2);}
 function show(){var t=q('t-sec');if(!t)return;t.dataset.sec=String(iv);t.value=fmt(iv);t.style.cursor='default';t.style.pointerEvents='none';
  var pr=q('t-prua'),vl=q('t-vel');[pr,vl].forEach(function(e){if(e){e.readOnly=true;e.setAttribute('inputmode','none');}});
- var c1=document.querySelector('.tcap.tc1');if(c1)c1.textContent='± 30 sec';
+ var c1=document.querySelector('.tcap.tc1');if(c1)c1.textContent='INTERVALLO';
  var m=q('prua-m'),p=q('prua-p');if(m)m.setAttribute('aria-label','Meno 30 secondi');if(p)p.setAttribute('aria-label','Più 30 secondi');}
-function setIv(v){iv=Math.max(MIN,Math.min(MAX,v));show();try{localStorage.setItem('vmg-int',String(iv));}catch(e){}
+function step(d){var i=STEPS.indexOf(iv);if(i<0)i=1;return STEPS[Math.max(0,Math.min(STEPS.length-1,i+d))];}
+function setIv(v){iv=v;show();try{localStorage.setItem('vmg-int',String(iv));}catch(e){}
  var t=q('t-sec');t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('change',{bubbles:true}));}
 document.addEventListener('click',function(e){var tg=e.target&&e.target.closest?e.target.closest('#prua-m,#prua-p,#t-sec'):null;if(!tg)return;
- e.stopPropagation();e.preventDefault();if(tg.id==='prua-m')setIv(iv-30);else if(tg.id==='prua-p')setIv(iv+30);},true);
+ e.stopPropagation();e.preventDefault();if(tg.id==='prua-m')setIv(step(-1));else if(tg.id==='prua-p')setIv(step(1));},true);
 show();
 setInterval(function(){
  var l=q('eta-l'),v=q('eta-v');if(!l||!v)return;l.textContent='COUNT';
@@ -3059,6 +3067,57 @@ setInterval(function(){
  h.setAttribute('aria-disabled',v.disabled?'true':'false');
  h.setAttribute('aria-label',nm+(tt&&tt!=='–'?' '+tt:''));
 },250);
+})();
+</script>
+<script>
+(function(){
+var z=document.getElementById('btn-zoom');if(!z)return;
+z.textContent='Z';z.setAttribute('aria-label','Zoom');
+var mc=document.createElement('button');mc.type='button';mc.className='btn';mc.id='btn-mc';mc.textContent='MC';mc.setAttribute('aria-label','Bussola: il goniometro ruota');
+var on=false;try{on=localStorage.getItem('vmg-mc')==='1';}catch(e){}
+mc.setAttribute('aria-pressed',on?'true':'false');z.parentNode.insertBefore(mc,z.nextSibling);
+var st=window.VMG_mc={on:on,hdg:null},last=0,lastEv=0,lastDraw=0,listening=false;
+function rd(){var now=Date.now();if(now-lastDraw<250)return;lastDraw=now;try{window.VMG_render&&window.VMG_render();}catch(e){}}
+function head(a,b,g){var r=Math.PI/180,x=b*r,y=g*r,zz=a*r,cY=Math.cos(y),cZ=Math.cos(zz),sX=Math.sin(x),sY=Math.sin(y),sZ=Math.sin(zz);
+ var cX=Math.cos(x),vx,vy;if(Math.abs(cX*cY)>0.7){vx=-sZ*cX;vy=cZ*cX;}else{vx=-cZ*sY-sZ*sX*cY;vy=-sZ*sY+cZ*sX*cY;}
+ var h=Math.atan2(vx,vy)*180/Math.PI;return (h+360)%360;}
+function onev(e){
+ var h=null;
+ if(typeof e.webkitCompassHeading==='number')h=e.webkitCompassHeading;
+ else if(e.absolute===false)return;
+ else if(e.alpha!=null&&e.beta!=null&&e.gamma!=null)h=head(e.alpha,e.beta,e.gamma);
+ if(h==null||!isFinite(h))return;
+ feed(h);}
+function feed(h){
+ var o=0;try{o=(screen.orientation&&screen.orientation.angle)||0;}catch(x){} h=(h+o)%360;
+ if(!lastEv)toast('BUSSOLA OK '+('00'+Math.round(h)).slice(-3)+'°');
+ lastEv=Date.now();
+ if(st.hdg==null)st.hdg=h;else{var d=((h-st.hdg+540)%360)-180;st.hdg=(st.hdg+0.25*d+360)%360;}
+ mc.removeAttribute('data-nosig');
+ if(Math.abs(((st.hdg-last+540)%360)-180)>=1.5){last=st.hdg;rd();}
+}
+var tt=null;function toast(m){try{var d=document.getElementById('mc-toast');if(!d){d=document.createElement('div');d.id='mc-toast';d.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:99;background:#1B2200;color:#C6E000;font:700 .8rem system-ui,sans-serif;padding:8px 10px;border-radius:8px;text-transform:uppercase;text-align:center;box-shadow:0 2px 8px #0008';document.body.appendChild(d);}d.textContent=m;d.style.display='block';clearTimeout(tt);tt=setTimeout(function(){d.style.display='none';},6000);}catch(e){}}
+var sens=null;
+function startSensor(){if(sens||!window.AbsoluteOrientationSensor)return;
+ try{sens=new AbsoluteOrientationSensor({frequency:10,referenceFrame:'screen'});
+  sens.addEventListener('reading',function(){var q=sens.quaternion;if(!q)return;var x=q[0],y=q[1],z=q[2],w=q[3];
+   var yx=2*(x*y-z*w),yy=1-2*(x*x+z*z),yz=2*(y*z+x*w),h;
+   if(Math.abs(yz)>0.7){var zx=2*(x*z+y*w),zy=2*(y*z-x*w);h=Math.atan2(-zx,-zy)*180/Math.PI;}else h=Math.atan2(yx,yy)*180/Math.PI;
+   feed((h+360)%360);});
+  sens.addEventListener('error',function(){sens=null;});
+  sens.start();}catch(e){sens=null;}}
+function listen(){if(listening)return;listening=true;
+ window.addEventListener('deviceorientationabsolute',onev,true);window.addEventListener('deviceorientation',function(e){if(Date.now()-lastEv>1500||e.webkitCompassHeading!=null)onev(e);},true);}
+function setOn(v){on=v;st.on=v;mc.setAttribute('aria-pressed',v?'true':'false');try{localStorage.setItem('vmg-mc',v?'1':'0');}catch(e){}
+ if(!v){st.hdg=null;mc.removeAttribute('data-nosig');rd();return;}
+ mc.setAttribute('data-nosig','1');
+ var go=function(){listen();};
+ lastEv=0;setTimeout(function(){if(on&&!lastEv)startSensor();},1500);setTimeout(function(){if(on&&!lastEv)toast('BUSSOLA: NESSUN SEGNALE. CHROME ⋮ › IMPOSTAZIONI › IMPOSTAZIONI SITO › SENSORI DI MOVIMENTO: CONSENTI. SENZA SEGNALE USO L\'ANGOLO IMPOSTATO');},4000);
+ go();try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){DeviceOrientationEvent.requestPermission().catch(function(){});}}catch(e){}
+ rd();}
+mc.addEventListener('click',function(){setOn(!on);});
+setInterval(function(){if(!on)return;if(Date.now()-lastEv>3000){if(st.hdg!=null){st.hdg=null;mc.setAttribute('data-nosig','1');lastDraw=0;rd();}}},1000);
+if(on){mc.setAttribute('data-nosig','1');listen();setTimeout(function(){if(on&&!lastEv)startSensor();},1500);setTimeout(function(){if(on&&!lastEv)toast('BUSSOLA: NESSUN SEGNALE. CHROME ⋮ › IMPOSTAZIONI › IMPOSTAZIONI SITO › SENSORI DI MOVIMENTO: CONSENTI');},4000);}
 })();
 </script>
 <div class="bk redund" style="box-sizing:border-box;width:100%;max-width:720px;margin:0 auto;padding:12px 0 24px;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-family:system-ui,sans-serif">
