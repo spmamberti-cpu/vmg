@@ -1328,6 +1328,7 @@ body { padding-block: 4px 0; }
       rb.textContent = ((rg === 'DA DEFINIRE' ? 'CONDIZIONI' : rg) + (weak ? ' · DEBOLE' : '') + ' · ' + (MEMO[rg] || '') + (weak ? ' · cerca pressione' : '') + (simDyn && simDyn.def ? (simDyn.kind === 'osc' ? ' · ipotesi 7°/4′' : ' · stima 2 bordi') : '')).toUpperCase();
       rb.setAttribute('aria-pressed', regimeForce ? 'true' : 'false'); }
     layWind = (fase % 2 === 0 && wCur != null) ? norm360(wCur) : norm360(wlay);   // bolina: vento dell'ultimo bordo (coerente con la prua reale); poppa: gialla (campo di bolina congelato)
+    try { window.VMG_st = { fase: fase, beat: beat || BEAT_DEF, up: up, wind: layWind, org: fase === 1 ? boa1 : (fase === 2 ? gate : startPoint()) }; } catch (e) {}
     // suggerimento per il prossimo item: prua e velocità target secondo la cella (pressione, veering, backing) in cui andrà a cadere
     sugg = null;
     if (s0 && (windStored != null || est != null)) {
@@ -2674,6 +2675,7 @@ body { padding-block: 4px 0; }
   // prova manuale: prua e velocità, intervallo fisso di 1 minuto dall'ultimo punto
   // BOA 1 e CANCELLO: acquisiscono la posizione (GPS, o l'ultimo item se il GPS non risponde), congelano gli item della fase e cambiano fase
   function acquirePos(cb) {
+    if (window.VMG_acqOver && Date.now() - window.VMG_acqOver.at < 5000) { var ov = window.VMG_acqOver; window.VMG_acqOver = null; cb({ lat: ov.lat, lon: ov.lon, t: ov.t }); return; }
     var fb = function () { var l = rawPts[rawPts.length - 1] || allPts[allPts.length - 1]; cb(l ? { lat: l.lat, lon: l.lon, t: l.t } : null); };
     if (!navigator.geolocation) { fb(); return; }
     var done = false, tm = setTimeout(function () { if (!done) { done = true; fb(); } }, 6000);
@@ -3277,6 +3279,7 @@ function onPos(pos){var c=pos.coords,t=pos.timestamp||Date.now(),sp=null;
  else if(prev){var dt=(t-prev.t)/1000;if(dt>=0.5&&dt<=15)sp=R(prev.la,prev.lo,c.latitude,c.longitude)/dt;}
  prev={la:c.latitude,lo:c.longitude,t:t};
  if(sp!=null){kt=sp*1.943844;tOk=Date.now();}
+ try{if(window.VMG_onFix)window.VMG_onFix(pos);}catch(x){}
  show();}
 function show(){var s='\u2013';if(kt!=null&&Date.now()-tOk<8000)s=(kt<0.15?0:kt).toFixed(1).replace('.',',');if(v.textContent!==s)v.textContent=s;}
 function start(){if(wid!=null||!navigator.geolocation)return;try{wid=navigator.geolocation.watchPosition(onPos,function(){},{enableHighAccuracy:true,maximumAge:0,timeout:20000});}catch(e){}}
@@ -3363,19 +3366,87 @@ dis();setInterval(dis,250);
 #btn-auto small{font-size:.6rem;font-weight:800;letter-spacing:.02em;margin-top:2px;min-height:.7em;line-height:1}
 #btn-auto[aria-pressed="true"]{color:var(--fg);border-color:#7a8a8f}
 #btn-auto[data-st="ok"]{border-color:#1FB45F;color:#1F8A4C;background:#E4F6EA}
-#btn-auto[data-st="diff"]{border-color:#E5171F;color:#C4121A;background:#FDE6E7}
+#btn-auto[data-st="wait"]{border-color:#3B8FC4;color:#1F6FA3;background:#E3F1FA}
+#btn-auto[data-st="watch"]{border-color:#E0A800;color:#8A6500;background:#FFF4CC}
+#btn-auto[data-st="cand"]{border-color:#E8590C;color:#B84300;background:#FFE8D9}
 </style>
 <script>
+/* AUTO live (routine 2): campioni GPS ogni 10 s, regola 70/130 gradi rispetto al vento delle layline, 3 campioni oltre 130 per la poppa, traverso solo con mure a dritta.
+   Poppa 1 = boa singola, uscita in bolina con mure a sinistra. Separata dalla routine in ombra sui punti salvati (auto.js): questa fa scattare BOA 1 con la posizione del primo campione oltre 70. */
 (function(){
-var tr=document.querySelector('.dock .testrow'),sim=document.getElementById('btn-sim');if(!tr)return;
-var b=document.createElement('button');b.type='button';b.id='btn-auto';b.setAttribute('aria-label','AUTO: riconoscimento automatico bolina e poppa (prova, confronto con B1 e GT)');
+var tr=document.querySelector('.dock .testrow');if(!tr)return;
+var b=document.createElement('button');b.type='button';b.id='btn-auto';b.setAttribute('aria-label','AUTO: riconosce la boa di bolina dal GPS e fa scattare BOA 1');
 b.innerHTML='A<small></small>';tr.appendChild(b);
 var on=false;try{on=localStorage.getItem('vmg-auto')==='1';}catch(e){}
-var NAME=['\u21911','\u21931','\u21912','\u21932','FIN'];
-function upd(){b.setAttribute('aria-pressed',on?'true':'false');var sm=b.querySelector('small'),r=window.VMG_auto,st='',tx='';
- if(on){if(r&&r.show!=null){var mf=r.manual;tx=(r.fin?'FIN?':NAME[r.show]+(r.prov?'?':''));st=(r.show===mf)?'ok':'diff';}else{tx='\u2013';}}
- if(sm.textContent!==tx)sm.textContent=tx;if(st)b.setAttribute('data-st',st);else b.removeAttribute('data-st');}
-b.addEventListener('click',function(){on=!on;try{localStorage.setItem('vmg-auto',on?'1':'0');}catch(e){}upd();});
+var NAME=['↑1','↓1','↑2','↓2','FIN'];
+var T70=70,T130=130,ARM=0.7,CONF=3,STEP=10000,R=6371000;
+var L={state:'off',fase:null,armed:false,anchor:null,conf:0,yr:null,twa:null,n:0,ev:[]};window.VMG_live=L;
+var last=null,prev=null,phaseSeen=null,lastSampleT=0;
+function rad(x){return x*Math.PI/180;}
+function wr(x){return ((x%360)+540)%360-180;}
+function relm(p,o){return {x:R*rad(p.lon-o.lon)*Math.cos(rad(o.lat)),y:R*rad(p.lat-o.lat)};}
+function reset(){L.armed=false;L.anchor=null;L.conf=0;L.yr=null;L.twa=null;prev=null;}
+window.VMG_onFix=function(pos){var c=pos.coords;last={lat:c.latitude,lon:c.longitude,t:pos.timestamp||Date.now(),sp:(typeof c.speed==='number'&&isFinite(c.speed))?c.speed:null,hd:(typeof c.heading==='number'&&isFinite(c.heading))?c.heading:null,at:Date.now()};};
+function gpsOn(){var g=document.getElementById('btn-gps');return !!g&&g.getAttribute('aria-pressed')==='true';}
+function sample(f){
+ var st=window.VMG_st;if(!on||!st){return;}
+ if(phaseSeen!==st.fase){phaseSeen=st.fase;reset();}
+ L.fase=st.fase;
+ if(st.fase>=3){L.state='poppa';prev=null;return;}   // seconda poppa e arrivo: GT e fine regata restano a mano
+ if(window.VMG_holdEnd&&Date.now()<window.VMG_holdEnd){L.state='wait';return;}   // prima dello start non guarda
+ // prua: quella del GPS se c'e' velocita', altrimenti dalle posizioni dei campioni
+ var h=null,sp=f.sp;
+ if(f.hd!=null&&sp!=null&&sp>=1)h=f.hd;
+ else if(prev){var d=relm(f,prev),dist=Math.hypot(d.x,d.y);if(dist>=15)h=(Math.atan2(d.x,d.y)*180/Math.PI+360)%360;}
+ prev={lat:f.lat,lon:f.lon,t:f.t};
+ L.n++;
+ var org=st.org||L.org0||(L.org0={lat:f.lat,lon:f.lon});
+ var q=relm(f,org),th=rad(st.up),yr=q.x*Math.sin(th)+q.y*Math.cos(th);L.yr=Math.round(yr);
+ if(st.fase===1){   // poppa 1: boa singola, si esce con mure a sinistra; arma all'85% del beat, innesco sotto 110, conferma 3 campioni sotto 70
+  if(!L.armed&&-yr>=0.85*st.beat)L.armed=true;
+  if(!L.armed){L.state='wait';return;}
+  if(h==null){return;}
+  var gw=wr(h-st.wind),gt=Math.abs(gw);L.twa=Math.round(gt);
+  if(gt>=110||(gt>70&&gw<0)){L.anchor=null;L.conf=0;L.state='watch';return;}   // ancora in poppa, oppure traverso con mure a dritta: l'uscita dalla boa di poppa e' a mure a sinistra
+  if(!L.anchor){L.anchor={lat:f.lat,lon:f.lon,t:f.t};L.conf=0;}
+  if(gt<70)L.conf++;else L.conf=0;
+  L.state='cand';
+  if(L.conf>=3){
+   var ga=L.anchor;L.ev.push({fase:1,t:ga.t,lat:ga.lat,lon:ga.lon,kind:'GT'});
+   window.VMG_acqOver={lat:ga.lat,lon:ga.lon,t:ga.t,at:Date.now()};
+   L.state='done';var gb=document.getElementById('btn-gate');if(gb)gb.click();
+   L.anchor=null;L.conf=0;
+  }
+  return;}
+ if(!L.armed&&yr>=ARM*st.beat)L.armed=true;
+ if(!L.armed){L.state='wait';return;}
+ if(h==null){return;}
+ var ew=wr(h-st.wind),twa=Math.abs(ew);L.twa=Math.round(twa);
+ if(twa<=T70){L.anchor=null;L.conf=0;L.state='watch';return;}   // di nuovo in bolina: il controllo ricomincia
+ if(twa<=T130&&ew>0){L.anchor=null;L.conf=0;L.state='watch';return;}   // un traverso oltre 70 puo' essere solo con mure a dritta (ew<0): a sinistra non e' una boa
+ if(!L.anchor){L.anchor={lat:f.lat,lon:f.lon,t:f.t};L.conf=0;L.state='cand';}   // primo campione oltre 70: posizione della boa
+ if(twa>T130){L.conf++;}else{L.conf=0;}
+ L.state='cand';
+ if(L.conf>=CONF){
+  var a=L.anchor;L.ev.push({fase:st.fase,t:a.t,lat:a.lat,lon:a.lon});
+  window.VMG_acqOver={lat:a.lat,lon:a.lon,t:a.t,at:Date.now()};
+  L.state='done';
+  var bb=document.getElementById('btn-boa');if(bb)bb.click();
+  L.anchor=null;L.conf=0;
+ }
+}
+window.VMG_liveSample=sample;
+setInterval(function(){if(!on||!gpsOn()){if(!gpsOn()){prev=null;}return;}
+ if(last&&Date.now()-last.at<=8000&&Date.now()-lastSampleT>=STEP-300){lastSampleT=Date.now();sample(last);}},1000);
+function upd(){b.setAttribute('aria-pressed',on?'true':'false');var sm=b.querySelector('small'),tx='',s='';
+ if(on){var st=window.VMG_st;
+  if(!gpsOn()||!st){tx='–';}
+  else if(st.fase>=3){tx=NAME[Math.min(st.fase,4)];s='ok';}
+  else if(L.state==='cand'||L.state==='done'){tx=(st.fase===1?'GT?':'BOA?');s='cand';}
+  else if(L.state==='watch'){tx=NAME[st.fase];s='watch';}
+  else{tx=NAME[st.fase];s='wait';}}
+ if(sm.textContent!==tx)sm.textContent=tx;if(s)b.setAttribute('data-st',s);else b.removeAttribute('data-st');}
+b.addEventListener('click',function(){on=!on;try{localStorage.setItem('vmg-auto',on?'1':'0');}catch(e){}if(!on){reset();L.state='off';}upd();});
 upd();setInterval(upd,500);
 })();
 </script>
