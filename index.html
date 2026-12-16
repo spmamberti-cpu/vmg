@@ -2870,7 +2870,7 @@ body { padding-block: 4px 0; }
       }, function () { flash('GPS non disponibile'); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
     };
     function stop() { clearTimeout(window.VMG_holdT); window.VMG_holdEnd = 0; window.VMG_next = null; if (tm) clearInterval(tm); tm = null; window.VMG_next = null; if (lock) { try { lock.release(); } catch (e) {} lock = null; } bg.setAttribute('aria-pressed', 'false'); lab('GPS OFF'); }
-    function start() { if (!canWrite(function (t) { lab('GPS OFF', t); })) return; cnt = 0; bg.setAttribute('aria-pressed', 'true'); lab('GPS ON', 'ATTENDO'); wake(); tick(); holdStart(); }
+    function start() { if (!canWrite(function (t) { lab('GPS OFF', t); })) return; cnt = 0; bg.setAttribute('aria-pressed', 'true'); lab('GPS ON', 'ATTENDO'); wake(); if (!(window.VMG_holdMs && window.VMG_holdMs() > 0)) tick(); holdStart(); }
     bg.addEventListener('click', function () { try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {} if (tm || bg.getAttribute('aria-pressed') === 'true') stop(); else start(); });   // il tocco sblocca l'audio
     $('t-sec').addEventListener('change', function () { if (tm) { clearInterval(tm); arm(); } });
     document.addEventListener('visibilitychange', function () { if ((tm || bg.getAttribute('aria-pressed') === 'true') && document.visibilityState === 'visible') { wake(); if (bg.getAttribute('aria-pressed') === 'true') { if (window.VMG_holdEnd && Date.now() >= window.VMG_holdEnd) holdEnd(); else if (!(window.VMG_holdEnd && Date.now() < window.VMG_holdEnd) && Date.now() - (window.VMG_lastTick || 0) > secs() * 500) { busy = false; tick(); arm(); } } } });
@@ -3377,10 +3377,11 @@ dis();setInterval(dis,250);
 #btn-auto{grid-column:6;grid-row:1;justify-self:start;align-self:start;width:calc(100% - 4px);height:40px;box-sizing:border-box;border:2px solid var(--line);border-radius:10px;background:var(--surface);color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;font:800 1.4rem/1 system-ui,sans-serif;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
 #btn-auto small{font-size:.6rem;font-weight:800;letter-spacing:.02em;margin-top:2px;min-height:.7em;line-height:1}
 #btn-auto[aria-pressed="true"]{color:var(--fg);border-color:#7a8a8f}
-#btn-auto[data-st="ok"]{border-color:#1FB45F;color:#1F8A4C;background:#E4F6EA}
-#btn-auto[data-st="wait"]{border-color:#3B8FC4;color:#1F6FA3;background:#E3F1FA}
-#btn-auto[data-st="watch"]{border-color:#E0A800;color:#8A6500;background:#FFF4CC}
-#btn-auto[data-st="cand"]{border-color:#E8590C;color:#B84300;background:#FFE8D9}
+#btn-auto[data-st]{color:#000;font-weight:900}
+#btn-auto[data-st="ok"]{border-color:#00C800;background:#39FF14}
+#btn-auto[data-st="wait"]{border-color:#0090FF;background:#00E5FF}
+#btn-auto[data-st="watch"]{border-color:#E6C800;background:#FFEE00}
+#btn-auto[data-st="cand"]{border-color:#E02000;background:#FF5A00}
 </style>
 <script>
 /* AUTO live (routine 2): campioni GPS ogni 10 s, regola 70/130 gradi rispetto al vento delle layline, 3 campioni oltre 130 per la poppa, traverso solo con mure a dritta.
@@ -3451,14 +3452,14 @@ function sample(f){
 window.VMG_liveSample=sample;
 setInterval(function(){if(!on||!gpsOn()){if(!gpsOn()){prev=null;}return;}
  if(last&&Date.now()-last.at<=8000&&Date.now()-lastSampleT>=STEP-300){lastSampleT=Date.now();sample(last);}},1000);
-function upd(){b.setAttribute('aria-pressed',on?'true':'false');var sm=b.querySelector('small'),tx='',s='';
+function upd(){b.setAttribute('aria-pressed',on?'true':'false');var sm=b.querySelector('small'),s='';
  if(on){var st=window.VMG_st;
-  if(!gpsOn()||!st){tx='–';}
-  else if(st.fase>=3){tx=NAME[Math.min(st.fase,4)];s='ok';}
-  else if(L.state==='cand'||L.state==='done'){tx=(st.fase===1?'GT?':'BOA?');s='cand';}
-  else if(L.state==='watch'){tx=NAME[st.fase];s='watch';}
-  else{tx=NAME[st.fase];s='wait';}}
- if(sm.textContent!==tx)sm.textContent=tx;if(s)b.setAttribute('data-st',s);else b.removeAttribute('data-st');}
+  if(!gpsOn()||!st){s='';}
+  else if(st.fase>=3){s='ok';}
+  else if(L.state==='cand'||L.state==='done'){s='cand';}
+  else if(L.state==='watch'){s='watch';}
+  else{s='wait';}}
+ if(sm.textContent!=='')sm.textContent='';if(s)b.setAttribute('data-st',s);else b.removeAttribute('data-st');}
 var offT=null,lastClk=0;
 b.addEventListener('click',function(){
  var n=Date.now(),dbl=lastClk&&n-lastClk<350;lastClk=dbl?0:n;
@@ -3475,25 +3476,25 @@ function legend(){
   var rows=[
    ['','','SPENTO','A ferma: non fa niente. Tocca per accenderla.'],
    ['','dash','– (ACCESA, GPS SPENTO)','Accesa ma senza GPS: non lavora.'],
-   ['wait','↑1','ATTESA','Bolina: aspetta il 70% del beat. Poppa: aspetta l’85%.'],
-   ['watch','↑1','CONTROLLO','Guarda la prua ogni 10 secondi (GPS acceso, dopo lo start).'],
-   ['cand','BOA?','CANDIDATA','Boa trovata, in conferma. In poppa compare GT?.'],
-   ['ok','↓1','FATTO','BOA 1 o GT scattati da soli: fase cambiata.']];
+   ['wait','A','ATTESA','Bolina: aspetta il 70% del beat. Poppa: aspetta l’85%.'],
+   ['watch','A','CONTROLLO','Guarda la prua ogni 10 secondi (GPS acceso, dopo lo start).'],
+   ['cand','A','CANDIDATA','Boa o cancello trovati, in conferma.'],
+   ['ok','A','FATTO','BOA 1 o GT scattati da soli: fase cambiata.']];
   var css='#a-legend{position:fixed;inset:0;z-index:99999;background:rgba(10,18,22,.92);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box}'
    +'#a-legend .card{background:#0f1c22;border:1px solid #2c4650;border-radius:14px;max-width:420px;width:100%;max-height:100%;overflow:auto;padding:14px 14px 12px;color:#E8F1F3;font:600 14px/1.25 system-ui,sans-serif;box-sizing:border-box}'
    +'#a-legend h2{margin:0 0 10px;font-size:15px;letter-spacing:.06em}'
    +'#a-legend .row{display:flex;gap:10px;align-items:center;margin:0 0 9px}'
    +'#a-legend .sw{flex:0 0 48px;height:44px;border:2px solid #7a8a8f;border-radius:10px;background:#16262d;color:#cfd8dc;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:15px;line-height:1}'
    +'#a-legend .sw small{font-size:9.5px;font-weight:800;margin-top:2px}'
-   +'#a-legend .sw.wait{border-color:#3B8FC4;color:#1F6FA3;background:#E3F1FA}#a-legend .sw.watch{border-color:#E0A800;color:#8A6500;background:#FFF4CC}#a-legend .sw.cand{border-color:#E8590C;color:#B84300;background:#FFE8D9}#a-legend .sw.ok{border-color:#1FB45F;color:#1F8A4C;background:#E4F6EA}'
+   +'#a-legend .sw.wait{border-color:#0090FF;color:#000;background:#00E5FF}#a-legend .sw.watch{border-color:#E6C800;color:#000;background:#FFEE00}#a-legend .sw.cand{border-color:#E02000;color:#000;background:#FF5A00}#a-legend .sw.ok{border-color:#00C800;color:#000;background:#39FF14}'
    +'#a-legend .t b{display:block;font-size:13px;letter-spacing:.05em}#a-legend .t span{font-weight:500;font-size:12.5px;color:#B9C7CC}'
    +'#a-legend .fx{margin-top:6px;padding-top:8px;border-top:1px solid #2c4650;font-weight:500;font-size:12.5px;color:#B9C7CC}#a-legend .fx b{color:#E8F1F3}'
    +'#a-legend .x{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));right:12px;width:44px;height:44px;border:0;border-radius:50%;background:#E0F000;color:#10200a;font-size:26px;font-weight:900;line-height:1}';
   var h='<style>'+css+'</style><button class="x" type="button" aria-label="Chiudi">×</button><div class="card"><h2>PULSANTE A · COLORI</h2>';
   rows.forEach(function(r){
    var lab=r[1]==='dash'?'–':r[1];
-   h+='<div class="row"><div class="sw '+r[0]+'">'+(lab?lab:'A')+(r[0]?'<small>A</small>':'')+'</div><div class="t"><b>'+r[2]+'</b><span>'+r[3]+'</span></div></div>';});
-  h+='<div class="fx"><b>↑1</b> prima bolina · <b>↓1</b> prima poppa · <b>↑2</b> seconda bolina · <b>↓2</b> seconda poppa.<br>BOA 1 e CANCELLO si possono sempre premere a mano per correggere.</div></div>';
+   h+='<div class="row"><div class="sw '+r[0]+'">'+(r[0]?'A':(lab==='–'?'–':'A'))+'</div><div class="t"><b>'+r[2]+'</b><span>'+r[3]+'</span></div></div>';});
+  h+='<div class="fx">BOA 1 e CANCELLO si possono sempre premere a mano per correggere.</div></div>';
   lg.innerHTML=h;document.body.appendChild(lg);
   lg.addEventListener('click',function(ev){if(ev.target===lg||ev.target.className==='x')lg.style.display='none';});
  }
@@ -3530,6 +3531,49 @@ function open(){
 var last=0;
 so.addEventListener('click',function(){var n=Date.now();if(n-last<350){last=0;open();}else last=n;});
 window.VMG_simPop=open;
+}catch(e){}
+})();
+</script>
+
+<script>
+/* VERDETTO: doppio tocco -> popup 2x con WIND, LAYLINE, STRATEGIA, VIRA */
+(function(){
+try{
+var vd=document.getElementById('verdict');if(!vd)return;
+var ov=null,iv=null;
+function g(i){var e=document.getElementById(i);return e?e.textContent.replace(/\s+/g,' ').trim():'';}
+function data(){
+  var main=(vd.firstChild&&vd.firstChild.nodeType===3?vd.firstChild.textContent:vd.textContent).trim()||'–';
+  var vc=vd.querySelector('.vcond'),vdist=vd.querySelector('.vdist');
+  var wd=g('val-wind'),ws=g('val-wspd');
+  var reg=g('btn-regime');
+  var vcT=vc?vc.textContent.trim():'';
+  return [
+   ['WIND',(wd||'–')+(ws?'  ·  '+ws+' KN':'')+(reg&&reg!=='–'?'\n'+reg:'')],
+   ['LAYLINE',(g('t-lay')||'–')+(vcT&&/LAYLINE|OLTRE/.test(vcT)?'\n'+vcT.split(' · ').filter(function(x){return /LAYLINE|OLTRE/.test(x);}).join(' · '):'')],
+   ['STRATEGIA',g('t-lato')||'–'],
+   ['VIRA',main+(vdist?'\n'+vdist.textContent.trim():'')]
+  ];
+}
+function fill(){if(!ov)return;var h='';data().forEach(function(r){h+='<div class="r"><small>'+r[0]+'</small><div>'+r[1].replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div></div>';});ov.querySelector('.body').innerHTML=h;}
+function close(){if(ov){ov.remove();ov=null;}clearInterval(iv);iv=null;}
+function open(){
+  if(ov)return;
+  ov=document.createElement('div');ov.id='v-pop';
+  ov.innerHTML='<div class="card"><button type="button" class="x" aria-label="Chiudi">×</button><div class="body"></div></div>';
+  if(!document.getElementById('v-pop-css')){var st=document.createElement('style');st.id='v-pop-css';
+    st.textContent='#v-pop{position:fixed;inset:0;z-index:99998;background:rgba(10,18,22,.95);display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box}'
+    +'#v-pop .card{position:relative;background:#0f1c22;color:#E8F1F3;border:1px solid #2c4650;border-radius:14px;width:100%;max-height:100%;overflow:auto;padding:14px;box-sizing:border-box}'
+    +'#v-pop .r{margin:0 34px 14px 0}#v-pop .r small{display:block;font:800 .85rem system-ui,sans-serif;letter-spacing:.12em;color:#E0F000;margin-bottom:2px}'
+    +'#v-pop .r div{font:700 1.7rem/1.25 system-ui,sans-serif;white-space:pre-line;overflow-wrap:anywhere}'
+    +'#v-pop .x{position:absolute;top:6px;right:8px;width:40px;height:40px;border:0;border-radius:10px;background:#E0F000;color:#111;font-size:28px;font-weight:800;line-height:1}';
+    document.head.appendChild(st);}
+  document.body.appendChild(ov);fill();iv=setInterval(fill,500);
+  ov.addEventListener('click',function(e){if(e.target===ov||e.target.classList.contains('x'))close();});
+}
+var last=0;
+vd.addEventListener('click',function(){var n=Date.now();if(n-last<350){last=0;open();}else last=n;});
+window.VMG_verdPop=open;
 }catch(e){}
 })();
 </script>
