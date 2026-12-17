@@ -2515,14 +2515,24 @@ body { padding-block: 4px 0; }
   function toggleMark(key) {
     if (!canWrite(say)) return;
     var label = MARKS[key].label;
-    if (marks[key]) {
+    var gpsBtn = document.getElementById('btn-gps'), gpsOnNow = !!gpsBtn && gpsBtn.getAttribute('aria-pressed') === 'true';
+    if (marks[key] && !gpsOnNow) {
       Promise.all([db.doc('meta/' + key).delete()]).then(function () { say(''); }, function (e) { say(writeFail(e)); });
       return;
     }
     var last = pts[pts.length - 1];
-    if (!last) {
-      say('Nessun item: tocca prima Carica.');
-      return;
+    if (!last || gpsOnNow) {   // con GPS acceso (anche durante il countdown, quando non ci sono ancora item) la posizione e' quella GPS di adesso; il tocco la sovrascrive
+      if (navigator.geolocation) {
+        say('Cerco la posizione GPS...');
+        navigator.geolocation.getCurrentPosition(function (pos) {
+          db.doc('meta/' + key).set({ lat: pos.coords.latitude, lon: pos.coords.longitude, name: '', t: new Date().toISOString() }).then(function () { say(''); }, function (e) { say(writeFail(e)); });
+        }, function () {
+          if (last) { db.doc('meta/' + key).set({ lat: last.lat, lon: last.lon, name: '', t: isFinite(last.t) ? new Date(last.t).toISOString() : new Date().toISOString() }).then(function () { say('GPS non disponibile: uso ultimo item.'); }, function (e) { say(writeFail(e)); }); }
+          else say('GPS non disponibile: accendi il GPS o scrivi le coordinate.');
+        }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 });
+        return;
+      }
+      if (!last) { say('Nessuna posizione: accendi il GPS o scrivi le coordinate.'); return; }
     }
     var mins = isFinite(last.t) ? Math.round((Date.now() - last.t) / 60000) : null;
     var t = isFinite(last.t) ? new Date(last.t).toISOString() : new Date().toISOString();
@@ -2815,15 +2825,18 @@ body { padding-block: 4px 0; }
     function secs() { var v = secOf(); return isFinite(v) ? Math.min(3600, Math.max(10, v)) : 60; }   // intervallo = campo TIME (minimo 10 s)
     function holdEnd() { window.VMG_holdEnd = 0; window.VMG_holdT = null; if (bg.getAttribute('aria-pressed') === 'true') { tick(); arm(); } }
     function holdStart() { var h = window.VMG_holdMs ? window.VMG_holdMs() : 0; clearTimeout(window.VMG_holdT); if (h > 0) { window.VMG_next = null; window.VMG_holdEnd = Date.now() + h; window.VMG_holdT = setTimeout(holdEnd, h); } else { window.VMG_holdEnd = 0; arm(); } }
-    window.VMG_resetCounters = function () { clearTimeout(window.VMG_holdT); window.VMG_holdEnd = 0; window.VMG_next = null; if (window.VMG_cfgReset) window.VMG_cfgReset(); if (tm) { clearInterval(tm); tm = null; } if (bg.getAttribute('aria-pressed') === 'true') holdStart(); };
+    window.VMG_resetCounters = function () { clearTimeout(window.VMG_holdT); window.VMG_holdEnd = 0; window.VMG_next = null; if (window.VMG_cfgReset) window.VMG_cfgReset(); if (tm) { clearInterval(tm); tm = null; } if (bg.getAttribute('aria-pressed') === 'true') lab('GPS ON', 'ATT. START'); };
     window.VMG_holdSet = function (ms) { if (!window.VMG_holdEnd || Date.now() >= window.VMG_holdEnd) return false; clearTimeout(window.VMG_holdT); window.VMG_holdEnd = Date.now() + ms; window.VMG_holdT = setTimeout(holdEnd, ms); return true; };
+    window.VMG_holdBegin = function (ms) { clearTimeout(window.VMG_holdT); if (tm) { clearInterval(tm); tm = null; } window.VMG_next = null; window.VMG_holdEnd = Date.now() + ms; window.VMG_holdT = setTimeout(holdEnd, ms); if (bg.getAttribute('aria-pressed') === 'true') lab('GPS ON', 'ATT. START'); };
+    window.VMG_zeroNow = function () { clearTimeout(window.VMG_holdT); holdEnd(); };
+    window.VMG_holdCancel = function () { clearTimeout(window.VMG_holdT); window.VMG_holdEnd = 0; window.VMG_holdT = null; if (bg.getAttribute('aria-pressed') === 'true') { if (window.VMG_started && window.VMG_started()) { tick(); arm(); } else lab('GPS ON', 'ATT. START'); } };
     function arm() { if (window.VMG_holdEnd && Date.now() < window.VMG_holdEnd) return; if (tm) clearInterval(tm); window.VMG_next = Date.now() + secs() * 1000; tm = setInterval(function () { window.VMG_next = Date.now() + secs() * 1000; tick(); }, secs() * 1000); }
     window.VMG_delay = function (ms) { if (!tm) return false; var rem = Math.max(0, (window.VMG_next || Date.now()) - Date.now()) + ms; clearInterval(tm); window.VMG_next = Date.now() + rem; tm = setTimeout(function () { tick(); arm(); }, rem); return true; };
     function lab(t, sub) { bg.textContent = t; if (sub) { var sm = document.createElement('small'); sm.textContent = sub; bg.appendChild(sm); } }
     var ac = null;
     function beep() { try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); var t0 = ac.currentTime; [0, 0.13].forEach(function (dt) { var o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = 2400; o.connect(g); g.connect(ac.destination); var t = t0 + dt; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09); o.start(t); o.stop(t + 0.1); }); } catch (e) {} }   // due bip acuti a ogni punto GPS registrato
     function wake() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { lock = l; }, function () {}); } catch (e) {} }
-    function farOut(pos) { if (!gm.comm) return false; var R = 6371000, p1 = gm.comm.lat * Math.PI / 180, p2 = pos.coords.latitude * Math.PI / 180, dl = (pos.coords.longitude - gm.comm.lon) * Math.PI / 180, dp = p2 - p1, a = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2); return 2 * R * Math.asin(Math.sqrt(a)) > 3704; }   // oltre 2 miglia dalla barca = fuori campo
+    function farOut(pos) { if (!gm.comm) return false; var sp = startPoint(); if (!sp) return false; var bt = (beat != null && isFinite(beat) && beat > 0) ? beat : (typeof BEAT_DEF === 'number' ? BEAT_DEF : 0), w = (typeof wind === 'number' && isFinite(wind)) ? wind * Math.PI / 180 : 0; if (!bt) { var R0 = 6371000, q1 = gm.comm.lat * Math.PI / 180, q2 = pos.coords.latitude * Math.PI / 180, e1 = (pos.coords.longitude - gm.comm.lon) * Math.PI / 180, d1 = q2 - q1, aa = Math.sin(d1 / 2) * Math.sin(d1 / 2) + Math.cos(q1) * Math.cos(q2) * Math.sin(e1 / 2) * Math.sin(e1 / 2); return 2 * R0 * Math.asin(Math.sqrt(aa)) > 3704; } var o = rel(pos.coords.latitude !== undefined ? { lat: pos.coords.latitude, lon: pos.coords.longitude } : sp, sp), cx = 0.5 * bt * Math.sin(w), cy = 0.5 * bt * Math.cos(w); return Math.sqrt((o.x - cx) * (o.x - cx) + (o.y - cy) * (o.y - cy)) > bt; }   // fuori campo = oltre un raggio pari al beat dal centro del beat (a meta' strada fra centro linea e boa); senza beat resta il vecchio limite di 2 miglia dalla barca
     function tick() {
       if (busy && Date.now() - (window.VMG_busyT || 0) < 25000) return; busy = true; window.VMG_busyT = Date.now(); window.VMG_lastTick = Date.now();
       navigator.geolocation.getCurrentPosition(function (pos) {
@@ -2847,7 +2860,7 @@ body { padding-block: 4px 0; }
       if (!tm) return false;
       var fromVira = !!window.VMG_vira;
       navigator.geolocation.getCurrentPosition(function (pos) {
-        if (farOut(pos)) { flash('Fuori campo (oltre 2 MN dalla barca)'); return; }
+        if (farOut(pos)) { flash('Fuori campo (oltre il raggio del beat)'); return; }
         var n = allPts.reduce(function (mx, q) { return Math.max(mx, q.n || 0); }, 0) + 1;
         var doc = { n: n, t: new Date().toISOString(), lat: pos.coords.latitude, lon: pos.coords.longitude, acc: Math.max(1, Math.round(pos.coords.accuracy || 5)), name: 'manuale', h: pr, sog: Math.round(kn * 100) / 100, f: fase };
         if (fromVira) doc.v = 1;
@@ -2860,7 +2873,7 @@ body { padding-block: 4px 0; }
     };
     window.VMG_gpsXP = function (flash) {   // XP: punto con sole coordinate GPS, come un punto automatico; il conto alla rovescia riparte
       navigator.geolocation.getCurrentPosition(function (pos) {
-        if (farOut(pos)) { flash('Fuori campo (oltre 2 MN dalla barca)'); return; }
+        if (farOut(pos)) { flash('Fuori campo (oltre il raggio del beat)'); return; }
         var n = allPts.reduce(function (mx, q) { return Math.max(mx, q.n || 0); }, 0) + 1;
         var doc = { n: n, t: new Date().toISOString(), lat: pos.coords.latitude, lon: pos.coords.longitude, acc: Math.max(1, Math.round(pos.coords.accuracy || 5)), name: 'gps', f: fase };
         if (wspd != null) doc.tws = wspd;
@@ -2869,11 +2882,11 @@ body { padding-block: 4px 0; }
         if (tm) arm();
       }, function () { flash('GPS non disponibile'); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
     };
-    function stop() { clearTimeout(window.VMG_holdT); window.VMG_holdEnd = 0; window.VMG_next = null; if (tm) clearInterval(tm); tm = null; window.VMG_next = null; if (lock) { try { lock.release(); } catch (e) {} lock = null; } bg.setAttribute('aria-pressed', 'false'); lab('GPS OFF'); }
-    function start() { if (!canWrite(function (t) { lab('GPS OFF', t); })) return; cnt = 0; bg.setAttribute('aria-pressed', 'true'); lab('GPS ON', 'ATTENDO'); wake(); if (!(window.VMG_holdMs && window.VMG_holdMs() > 0)) tick(); holdStart(); }
+    function stop() { window.VMG_next = null; if (tm) clearInterval(tm); tm = null; window.VMG_next = null; if (lock) { try { lock.release(); } catch (e) {} lock = null; } bg.setAttribute('aria-pressed', 'false'); lab('GPS OFF'); }
+    function start() { if (!canWrite(function (t) { lab('GPS OFF', t); })) return; cnt = 0; bg.setAttribute('aria-pressed', 'true'); lab('GPS ON', 'ATTENDO'); wake(); if (window.VMG_holdMs && window.VMG_holdMs() > 0) { holdStart(); lab('GPS ON', 'ATT. START'); } else if (window.VMG_started && window.VMG_started()) { tick(); arm(); } else lab('GPS ON', 'ATT. START'); }
     bg.addEventListener('click', function () { try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {} if (tm || bg.getAttribute('aria-pressed') === 'true') stop(); else start(); });   // il tocco sblocca l'audio
     $('t-sec').addEventListener('change', function () { if (tm) { clearInterval(tm); arm(); } });
-    document.addEventListener('visibilitychange', function () { if ((tm || bg.getAttribute('aria-pressed') === 'true') && document.visibilityState === 'visible') { wake(); if (bg.getAttribute('aria-pressed') === 'true') { if (window.VMG_holdEnd && Date.now() >= window.VMG_holdEnd) holdEnd(); else if (!(window.VMG_holdEnd && Date.now() < window.VMG_holdEnd) && Date.now() - (window.VMG_lastTick || 0) > secs() * 500) { busy = false; tick(); arm(); } } } });
+    document.addEventListener('visibilitychange', function () { if ((tm || bg.getAttribute('aria-pressed') === 'true') && document.visibilityState === 'visible') { wake(); if (bg.getAttribute('aria-pressed') === 'true') { if (window.VMG_holdEnd && Date.now() >= window.VMG_holdEnd) holdEnd(); else if (window.VMG_started && window.VMG_started() && !(window.VMG_holdEnd && Date.now() < window.VMG_holdEnd) && Date.now() - (window.VMG_lastTick || 0) > secs() * 500) { busy = false; tick(); arm(); } } } });
   })();
   $('btn-start').addEventListener('click', function () {
     var btn = $('btn-start');
@@ -3354,21 +3367,27 @@ var tr=document.querySelector('.dock .testrow'),eta=document.getElementById('eta
 if(!tr||!eta||!g)return;
 function mv(){var p=document.getElementById('rp-prua');if(p&&row&&tp&&p.parentNode!==row){row.insertBefore(p,tp);p.style.gridColumn='auto';p.style.gridRow='auto';}}
 mv();setInterval(mv,300);
-var b=document.createElement('button');b.type='button';b.id='btn-dly';b.setAttribute('aria-label','Ritardo di partenza del COUNT: un tocco aggiunge 1 minuto, doppio tocco riporta a 1 minuto');b.textContent="+01'";tr.appendChild(b);
+var b=document.createElement('button');b.type='button';b.id='btn-dly';b.setAttribute('aria-label','Ritardo di partenza: un tocco cambia il tempo (+00, +30 secondi, +1, +2, +3, +4, +5, +10 minuti), doppio tocco avvia il countdown; i punti GPS partono allo zero');b.textContent="+00'";tr.appendChild(b);
 function fit(){try{b.style.transform='none';b.style.width=Math.round(eta.getBoundingClientRect().width)+'px';var dx=eta.getBoundingClientRect().left-b.getBoundingClientRect().left;b.style.transform='translateX('+Math.round(dx)+'px)';}catch(e){}}
-var cfg=1,lastT=0;try{var x=parseInt(localStorage.getItem('vmg-hold'),10);if(isFinite(x)&&x>=1&&x<=99)cfg=x;}catch(e){}
-window.VMG_holdMs=function(){return cfg*60000;};
-function sv(){try{localStorage.setItem('vmg-hold',String(cfg));}catch(e){}}
+var STEPS=[0,30,60,120,180,240,300,600],LAB=["+00'",'+30"',"+1'","+2'","+3'","+4'","+5'","+10'"];
+var idx=0,prevIdx=0,run=false,started=false,lastT=0;
+try{started=localStorage.getItem('vmg-started')==='1';}catch(e){}
+function sv(){try{localStorage.setItem('vmg-started',started?'1':'0');}catch(e){}}
 function rem(){var e=window.VMG_holdEnd;return(e&&Date.now()<e)?e-Date.now():0;}
-function show(){var r=rem(),t;if(r>0){var s=Math.ceil(r/1000);t=Math.floor(s/60)+':'+('0'+(s%60)).slice(-2);}else t="+"+('0'+cfg).slice(-2)+"'";if(b.textContent!==t)b.textContent=t;}
+window.VMG_started=function(){return started;};
+window.VMG_holdMs=function(){return rem();};
+function show(){var r=rem(),t;if(run&&r>0){var s=Math.ceil(r/1000);t=Math.floor(s/60)+':'+('0'+(s%60)).slice(-2);}else t=LAB[idx];if(b.textContent!==t)b.textContent=t;}
+function go(){var s=STEPS[idx];
+ if(s===0){started=true;sv();if(window.VMG_zeroNow)window.VMG_zeroNow();idx=0;show();return;}
+ run=true;if(window.VMG_holdBegin)window.VMG_holdBegin(s*1000);show();}
+function cancel(){run=false;idx=0;if(window.VMG_holdCancel)window.VMG_holdCancel();show();}
 b.addEventListener('click',function(){var n=Date.now(),dbl=lastT&&n-lastT<350;lastT=dbl?0:n;
- if(dbl){cfg=1;sv();if(rem()>0&&window.VMG_holdSet)window.VMG_holdSet(60000);}
- else{if(rem()>0&&window.VMG_holdSet)window.VMG_holdSet(rem()+60000);else{cfg=Math.min(99,cfg+1);sv();}}
- show();});
-window.VMG_cfgReset=function(){cfg=1;sv();show();};
-function dis(){show();}
+ if(run){if(dbl)cancel();return;}
+ if(!dbl){prevIdx=idx;idx=(idx+1)%STEPS.length;show();return;}
+ idx=prevIdx;go();});
+window.VMG_cfgReset=function(){run=false;started=false;idx=0;sv();show();};
+function dis(){if(run&&rem()===0){run=false;started=true;sv();idx=0;}show();}
 fit();setTimeout(fit,400);setTimeout(fit,1500);window.addEventListener('resize',fit);window.addEventListener('orientationchange',function(){setTimeout(fit,250);});
-try{new MutationObserver(dis).observe(g,{attributes:true,attributeFilter:['aria-pressed']});}catch(e){}
 dis();setInterval(dis,250);
 })();
 </script>
@@ -3406,7 +3425,7 @@ function sample(f){
  if(phaseSeen!==st.fase){phaseSeen=st.fase;reset();}
  L.fase=st.fase;
  if(st.fase>=3){L.state='poppa';prev=null;return;}   // seconda poppa e arrivo: GT e fine regata restano a mano
- if(window.VMG_holdEnd&&Date.now()<window.VMG_holdEnd){L.state='wait';return;}   // prima dello start non guarda
+ if((window.VMG_holdEnd&&Date.now()<window.VMG_holdEnd)||!(window.VMG_started&&window.VMG_started())){L.state='wait';return;}   // prima dello start non guarda
  // prua: quella del GPS se c'e' velocita', altrimenti dalle posizioni dei campioni
  var h=null,sp=f.sp;
  if(f.hd!=null&&sp!=null&&sp>=1)h=f.hd;
