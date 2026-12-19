@@ -2339,6 +2339,7 @@ body { padding-block: 4px 0; }
     if (misKey !== window.__misKey) { window.__misKey = misKey; if (misKey) { try { if (navigator.vibrate) navigator.vibrate(300); } catch (e) {} } }
     var vcondH = vcond.map(function (x) { return misKey && x === regimeAuto ? '<span class="vreg-bad">' + x + '</span>' : x; });
     var nlTxt = '';   // layline piu' vicina in lunghezze, solo se entro 5
+    try { window.VMG_laySec = (layKeyUse && isFinite(layKeyUse.sec)) ? layKeyUse.sec : null; window.VMG_stSide = layKeyUse ? (layKeyUse.conv === 'R' ? 'DX' : 'SX') : (meanShift > 0 ? 'DX' : 'SX'); window.VMG_reg = regUse; } catch (e) {}
     try { window.VMG_nearD = (typeof nearD !== 'undefined') ? nearD : null; if (!poppa && typeof nearD !== 'undefined' && nearD != null && isFinite(nearD) && nearD <= 5 * 7.32) { var nlN = Math.round(nearD / 7.32); nlTxt = nearD < 0 ? 'OLTRE LA LAYLINE' : 'LAYLINE ' + nlN + (nlN === 1 ? ' LUNGHEZZA' : ' LUNGHEZZE'); } } catch (e) { nlTxt = ''; }
     var vl2 = [nlTxt].concat(vcondH).filter(function (x) { return x; }).join(' · ');   // una riga sola: tempo, condizioni e regime stimato
     $('verdict').innerHTML = vTxt + (vl2 ? '<span class="vsub vcond">' + vl2 + '</span>' : '') + (distBox ? '<span class="vsub vdist">' + distBox + '</span>' : '');
@@ -2518,32 +2519,25 @@ body { padding-block: 4px 0; }
     else { PANELS.forEach(function (n) { if (n !== 'manual' && !$('panel-' + n).hidden) setPanel(n); }); }   // dati del vento completi: Memorizza chiude il pannello
   }
   // un tocco memorizza l'ultima lettura GPS (verde), un secondo tocco cancella la memoria (rosso)
-  function flash(msg) {   // avviso ben visibile in alto, sparisce da solo
-    try {
-      var d = document.getElementById('mk-flash');
-      if (!d) { d = document.createElement('div'); d.id = 'mk-flash'; d.setAttribute('role', 'status'); document.body.appendChild(d); }
-      d.textContent = msg; d.style.display = 'block';
-      clearTimeout(d._t); d._t = setTimeout(function () { d.style.display = 'none'; }, 3500);
-    } catch (e) {}
-  }
+  function mkFail(key, on) { var e = document.getElementById('btn-' + key); if (e) { if (on) e.setAttribute('data-fail', '1'); else e.removeAttribute('data-fail'); } }   // pulsante rosso = non ok
   function toggleMark(key, mode) {   // mode 'load': carica la posizione GPS (sovrascrive); mode 'del': azzera
     if (!canWrite(say)) return;
-    var label = MARKS[key].label, NM = key === 'comm' ? 'BARCA' : 'PIN';
+    var label = MARKS[key].label;
     var gpsBtn = document.getElementById('btn-gps'), gpsOnNow = !!gpsBtn && gpsBtn.getAttribute('aria-pressed') === 'true';
     if (mode === 'del') {
-      Promise.all([db.doc('meta/' + key).delete()]).then(function () { say(''); flash(NM + ' AZZERATA'); }, function (e) { say(writeFail(e)); flash(writeFail(e)); });
+      Promise.all([db.doc('meta/' + key).delete()]).then(function () { say(''); mkFail(key, false); }, function (e) { say(writeFail(e)); mkFail(key, true); });
       return;
     }
     var last = pts[pts.length - 1];
     if (!last || gpsOnNow) {   // con GPS acceso (anche durante il countdown, quando non ci sono ancora item) la posizione e' quella GPS di adesso; il tocco la sovrascrive
       if (navigator.geolocation || window.VMG_lastPos) {
-        var put = function (la, lo, msg) { db.doc('meta/' + key).set({ lat: la, lon: lo, name: '', t: new Date().toISOString() }).then(function () { say(msg || ''); flash(NM + ' CARICATA' + (msg ? ' · ' + msg : '')); }, function (e) { say(writeFail(e)); flash(writeFail(e)); }); };
+        var put = function (la, lo, msg) { db.doc('meta/' + key).set({ lat: la, lon: lo, name: '', t: new Date().toISOString() }).then(function () { say(msg || ''); mkFail(key, false); }, function (e) { say(writeFail(e)); mkFail(key, true); }); };
         var lp = window.VMG_lastPos;
         if (lp && Date.now() - lp.t < 20000) { put(lp.lat, lp.lon, ''); return; }   // GPS acceso: uso l'ultima lettura continua (istantanea)
         var fallback = function () {
           if (last) { put(last.lat, last.lon, 'GPS non disponibile: uso ultimo punto.'); }
           else if (lp) { put(lp.lat, lp.lon, 'GPS lento: uso l\u2019ultima lettura.'); }
-          else { say('GPS non risponde: accendi il GPS, attendi il segnale e riprova.'); flash(NM + ' NON CARICATA · GPS non risponde: accendi il GPS e riprova'); }
+          else { say('GPS non risponde: accendi il GPS, attendi il segnale e riprova.'); mkFail(key, true); }
         };
         say('Cerco la posizione GPS...');
         navigator.geolocation.getCurrentPosition(function (pos) { put(pos.coords.latitude, pos.coords.longitude, ''); }, function () {
@@ -2551,7 +2545,7 @@ body { padding-block: 4px 0; }
         }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 });
         return;
       }
-      if (!last) { say('Nessuna posizione: accendi il GPS o scrivi le coordinate.'); flash(NM + ' NON CARICATA · accendi il GPS'); return; }
+      if (!last) { say('Nessuna posizione: accendi il GPS o scrivi le coordinate.'); mkFail(key, true); return; }
     }
     var mins = isFinite(last.t) ? Math.round((Date.now() - last.t) / 60000) : null;
     var t = isFinite(last.t) ? new Date(last.t).toISOString() : new Date().toISOString();
@@ -2560,8 +2554,8 @@ body { padding-block: 4px 0; }
     };
     var p = go();
     p.then(function () {
-      say(mins > 5 ? 'Item di ' + mins + ' minuti fa.' : ''); flash(NM + ' CARICATA' + (mins > 5 ? ' · punto di ' + mins + ' min fa' : ''));
-    }, function (e) { say(writeFail(e)); });
+      say(mins > 5 ? 'Item di ' + mins + ' minuti fa.' : ''); mkFail(key, false);
+    }, function (e) { say(writeFail(e)); mkFail(key, true); });
   }
   function setPanel(which) {
     PANELS.forEach(function (n) {
@@ -3151,6 +3145,9 @@ body { padding-block: 4px 0; }
 #btn-mc[data-nosig="1"]{opacity:.55}
 #btn-comm .btn-val,#btn-pin .btn-val{display:block!important;font-size:.8rem;font-weight:800;line-height:1;opacity:1;margin-top:2px;letter-spacing:.02em}
 #btn-comm,#btn-pin{line-height:1.05}
+#btn-comm[data-fail="1"],#btn-pin[data-fail="1"]{background:var(--bad)!important;color:var(--on-bad)!important;border-color:var(--bad)!important}
+#btn-add{background:#FFEE00!important;color:#000!important;border:2px solid #E6C800!important;font-weight:900!important}
+#btn-add:active{background:#39FF14!important;border-color:#00C800!important}
 #mk-flash{display:none;position:fixed;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top,0px));z-index:400;max-width:92vw;padding:10px 14px;border-radius:10px;background:#1B2200;color:#C6E000;border:2px solid #C6E000;font:800 1.05rem/1.2 system-ui,sans-serif;text-align:center;box-shadow:0 4px 18px rgba(0,0,0,.35)}
 </style>
 <script>
@@ -3606,15 +3603,15 @@ window.VMG_simPop=open;
 </script>
 
 <script>
-/* VERDETTO: doppio tocco -> dashboard di controllo a griglia, dati in diretta */
+/* VERDETTO: doppio tocco -> dashboard di controllo a griglia, dati in diretta; pannello in basso, campo visibile, colori uguali ai campi della base */
 (function(){
 try{
 var vd=document.getElementById('verdict');if(!vd)return;
-var ov=null,iv=null;
+var ov=null,iv=null,prevOv=['',''],prevY=0;
 function g(i){var e=document.getElementById(i);return e?e.textContent.replace(/\s+/g,' ').trim():'';}
 function num(t){var m=/(\d+)/.exec(t||'');return m?m[1]:'';}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
-function cell(cls,lab,val,sub,col){return '<div class="c '+cls+'"'+(col?' data-k="'+col+'"':'')+'><small>'+esc(lab)+'</small><b>'+esc(val)+'</b>'+(sub?'<i>'+esc(sub)+'</i>':'')+'</div>';}
+function cell(cls,lab,val,sub,src){return '<div class="c '+cls+'" data-src="'+src+'">'+(lab?'<small>'+esc(lab)+'</small>':'')+'<b>'+esc(val)+'</b>'+(sub?'<i>'+esc(sub)+'</i>':'')+'</div>';}
 function html(){
   var st=window.VMG_st||{},poppa=(st.fase||0)%2===1,ph=poppa?'POPPA':'BOLINA';
   var main=(vd.firstChild&&vd.firstChild.nodeType===3?vd.firstChild.textContent:vd.textContent).trim()||'–';
@@ -3627,40 +3624,64 @@ function html(){
   var vmg=g('d-vmg-v')||'–';
   var reg=(g('btn-regime')||'').replace(/^REGIME\s*/i,'')||'–';
   var lay=g('t-lay')||'–';
-  var nd=window.VMG_nearD,dv='–',ds='';
-  if(!poppa&&typeof nd==='number'&&isFinite(nd)){var L=Math.abs(nd)/7.32;dv=(nd<0?'OLTRE ':'')+L.toFixed(1).replace('.',',');ds='LUNGHEZZE · '+Math.round(Math.abs(nd))+' m';}
-  var vcol=/VIRA|STRAMBA/.test(main)?'red':(/CONTINUA/.test(main)?'grn':'');
+  var nd=window.VMG_nearD,ls=window.VMG_laySec,reg0=window.VMG_reg,sd=window.VMG_stSide||'DX';
+  var dv='–',ds='';   // distanza dalla layline in minuti
+  if(typeof ls==='number'&&isFinite(ls)){dv=ls<=0?'OLTRE':(Math.floor(ls/60)+':'+('0'+Math.round(ls%60)).slice(-2));}
+  else if(typeof nd==='number'&&isFinite(nd)){var spm=parseFloat(String(kn).replace(',','.'));if(isFinite(spm)&&spm>0.5){var sec=Math.abs(nd)/(spm*0.514444);dv=nd<0?'OLTRE':(Math.floor(sec/60)+':'+('0'+Math.round(sec%60)).slice(-2));}}
+  // strategia in base al tipo di vento riconosciuto
+  var sv='–',ss='';
+  if(typeof ls==='number'&&isFinite(ls)&&ls>0&&ls<=120&&!poppa){sv='ALLA LAYLINE '+sd;ss='TRA '+Math.floor(ls/60)+':'+('0'+Math.round(ls%60)).slice(-2);}
+  else if(reg0==='OSCILLANTE'){sv='STAI AL CENTRO';ss='VIRA SUI SALTI';}
+  else if(reg0==='PROGRESSIVO'){sv='VAI A '+sd;ss='VENTO PERSISTENTE';}
+  else if(reg0==='STABILE'){sv=poppa?'VAI A '+sd:'ALLA LAYLINE '+sd;ss='VENTO STABILE';}
+  else if(reg0==='PULSANTE'||reg0==='INSTABILE'){sv='AGLI ESTREMI';ss='CERCA PRESSIONE';}
+  var bt=g('val-beat').replace(/\s*mn$/i,'')||'–';
   return '<div class="gr">'
-   +cell('','WIND',wd,ws?ws+' KN':'')+cell('','BUSSOLA',bus,'')+cell('','KNOT',kn,'')
-   +cell('t2','SX '+ph,sx?sx+'°':'–','')+cell('t2','GPS KT',gk,'')+cell('t2','DX '+ph,dx?dx+'°':'–','')
-   +cell('','TARGET',trg||'–','KN')+cell('','PRUA',pm?pm[1]+'°':'–','')+cell('','VMG',vmg,'KN')
-   +'<div class="w2">'+cell('',poppa?'STRAMBA':'VIRA',main,'',vcol)+cell('','VENTO',reg.split(' · ')[0],reg.split(' · ').slice(1).join(' · '))+'</div>'
-   +'<div class="w2 l">'+cell('lay','LAYLINE',lay,'')+cell('','DISTANZA LAYLINE',dv,ds)+'</div>'
+   +cell('','WIND',wd,'','btn-wind')+cell('','BUSSOLA',bus,'','mc-toast')+'<div class="h2">'+cell('','KNOT',ws||'–','','btn-wspd')+cell('','BEAT',bt,'MN','btn-beat')+'</div>'
+   +cell('t2','SX '+ph,sx?sx+'°':'–','','tack-l')+cell('t2','GPS KT',gk,'','@spd-v')+cell('t2','DX '+ph,dx?dx+'°':'–','','tack-r')
+   +cell('','TARGET KN',trg||'–','',poppa?'d-trgp':'d-trgb')+cell('','PRUA',pm?pm[1]+'°':'–','','rp-prua')+cell('','VMG KN',vmg,'','d-vmg')
+   +'<div class="w2">'+cell('notit','',main,'','verdict')+cell('v','VENTO',reg.split(' · ')[0],reg.split(' · ').slice(1).join(' · '),'btn-regime')+'</div>'
+   +'<div class="w2 l">'+cell('lay','STRATEGIA',sv,ss,'btn-regime')+cell('','LAYLINE MIN',dv,'','t-lay')+'</div>'
    +'</div>';
 }
-function fill(){if(!ov)return;ov.querySelector('.body').innerHTML=html();}
-function close(){if(ov){ov.remove();ov=null;}clearInterval(iv);iv=null;}
+function solid(el){var e=el;while(e&&e.nodeType===1){var c=getComputedStyle(e).backgroundColor;if(/^color\(/.test(c)&&!/\/\s*0(\.0*)?\)/.test(c))return c;var m=/rgba?\(([^)]+)\)/.exec(c);if(m){var p=m[1].split(',');if(p.length<4||parseFloat(p[3])>0.05)return c;}e=e.parentNode;}return '#fff';}
+function paint(){   // stessi colori dei campi della base
+  var cs=ov.querySelectorAll('.c[data-src]');
+  for(var i=0;i<cs.length;i++){var c=cs[i],sid=c.getAttribute('data-src'),el;
+    if(sid.charAt(0)==='@'){el=document.getElementById(sid.slice(1));el=el&&el.parentNode;}else el=document.getElementById(sid);
+    if(!el)continue;var k=getComputedStyle(el),bg=solid(el),fg=k.color,bd=(parseFloat(k.borderTopWidth)>0&&k.borderTopStyle!=='none')?k.borderTopColor:bg;
+    c.style.background=bg;c.style.borderColor=bd;
+    var t=c.querySelectorAll('small,b,i');for(var j=0;j<t.length;j++)t[j].style.color=fg;}
+}
+function fill(){if(!ov)return;ov.querySelector('.body').innerHTML=html();paint();}
+function noscroll(e){if(ov&&!ov.contains(e.target))e.preventDefault();}
+function close(){if(ov){ov.remove();ov=null;document.documentElement.style.overflow=prevOv[0];document.body.style.overflow=prevOv[1];document.body.style.paddingBottom=prevOv[2];document.removeEventListener('touchmove',noscroll,{passive:false});try{window.scrollTo(0,prevY);}catch(e){}}clearInterval(iv);iv=null;}
 function open(){
   if(ov)return;
   ov=document.createElement('div');ov.id='v-pop';
   ov.innerHTML='<div class="card"><button type="button" class="x" aria-label="Chiudi">×</button><div class="body"></div></div>';
   var old=document.getElementById('v-pop-css');if(old)old.remove();
   var st=document.createElement('style');st.id='v-pop-css';
-  st.textContent='#v-pop{position:fixed;inset:0;z-index:99998;background:#0a1216;display:flex;padding:6px;box-sizing:border-box}'
+  st.textContent='#v-pop{position:fixed;left:0;right:0;bottom:0;height:44vh;z-index:99998;background:#0a1216;border-top:3px solid #E0F000;border-radius:14px 14px 0 0;padding:5px 5px calc(5px + env(safe-area-inset-bottom,0px));box-sizing:border-box;display:flex;touch-action:none;overscroll-behavior:contain}'
   +'#v-pop .card{position:relative;flex:1;display:flex;min-width:0}#v-pop .body{flex:1;display:flex;min-width:0}'
-  +'#v-pop .gr{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:.75fr 1.5fr .9fr .9fr 1.1fr;gap:5px;min-width:0}'
-  +'#v-pop .w2{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:5px;min-width:0}#v-pop .w2.l{grid-template-columns:1.25fr 1fr}'
-  +'#v-pop .c{background:#12222a;border:1px solid #2c4650;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;min-width:0;overflow:hidden;text-align:center}'
-  +'#v-pop .c small{font:800 clamp(.6rem,2.7vw,.85rem) system-ui,sans-serif;letter-spacing:.12em;color:#E0F000}'
-  +'#v-pop .c b{font:800 clamp(1.4rem,8vw,2.5rem)/1.05 system-ui,sans-serif;color:#F2F8FA;font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere}'
-  +'#v-pop .c i{font:700 clamp(.65rem,3vw,.95rem) system-ui,sans-serif;font-style:normal;color:#9CB4BD}'
-  +'#v-pop .t2 b{font-size:clamp(1.8rem,10.5vw,3.3rem);white-space:nowrap}#v-pop .c b.nw{white-space:nowrap}#v-pop .lay b{font-size:clamp(.9rem,4.4vw,1.35rem);line-height:1.2}'
-  +'#v-pop .c[data-k="red"]{background:#E02020;border-color:#FF5A5A}#v-pop .c[data-k="red"] small,#v-pop .c[data-k="red"] b{color:#fff}'
-  +'#v-pop .c[data-k="grn"]{background:#0E6B2E;border-color:#39FF14}#v-pop .c[data-k="grn"] small{color:#CFFFC0}#v-pop .c[data-k="grn"] b{color:#fff}'
-  +'#v-pop .x{position:absolute;top:2px;right:2px;z-index:2;width:36px;height:36px;border:0;border-radius:10px;background:#E0F000;color:#111;font-size:26px;font-weight:800;line-height:1}';
+  +'#v-pop .gr{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1fr 1.3fr 1fr 1.1fr 1fr;gap:3px;min-width:0}'
+  +'#v-pop .w2{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:4px;min-width:0}#v-pop .w2.l{grid-template-columns:1fr 1fr}#v-pop .h2{display:grid;grid-template-columns:1fr 1fr;gap:3px;min-width:0}#v-pop .h2 .c b{font-size:clamp(.8rem,3.2vh,1.25rem)}'
+  +'#v-pop .c{background:#12222a;border:2px solid #2c4650;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1px 2px;gap:1px;min-width:0;overflow:hidden;text-align:center;line-height:1}'
+  +'#v-pop .c small{font:800 clamp(.48rem,1.5vh,.66rem) system-ui,sans-serif;letter-spacing:.1em;color:#E0F000}'
+  +'#v-pop .c b{font:800 clamp(.95rem,3.8vh,1.6rem)/1.05 system-ui,sans-serif;color:#F2F8FA;font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere}'
+  +'#v-pop .c i{font:700 clamp(.48rem,1.5vh,.68rem) system-ui,sans-serif;font-style:normal;color:#9CB4BD;opacity:.9}'
+  +'#v-pop .t2 b{font-size:clamp(1.2rem,5.2vh,2.2rem);white-space:nowrap}#v-pop .v b{font-size:clamp(.8rem,3vh,1.25rem);white-space:nowrap}#v-pop .c b.nw{white-space:nowrap}#v-pop .lay b{font-size:clamp(.7rem,2.5vh,1.05rem);line-height:1.15;white-space:nowrap}'
+  +'#v-pop .x{position:absolute;top:-17px;left:6px;z-index:2;width:34px;height:34px;box-shadow:0 2px 8px rgba(0,0,0,.4);border:0;border-radius:8px;background:#E0F000;color:#111;font-size:22px;font-weight:800;line-height:1;padding:0}';
   document.head.appendChild(st);
+  prevOv=[document.documentElement.style.overflow,document.body.style.overflow,document.body.style.paddingBottom];prevY=window.pageYOffset||0;
+  try{   // il campo scorre verso l'alto, cosi' resta tutto visibile sopra il pannello
+    var big=null,ba=0,sv=document.getElementsByTagName('svg');for(var q=0;q<sv.length;q++){var rr=sv[q].getBoundingClientRect();if(rr.width*rr.height>ba){ba=rr.width*rr.height;big=sv[q];}}
+    if(big){var need=big.getBoundingClientRect().bottom-window.innerHeight*0.56+4;if(need>0){document.body.style.paddingBottom='calc('+(prevOv[2]||'0px')+' + 44vh)';window.scrollBy(0,need);}}
+  }catch(e){}
+  document.documentElement.style.overflow='hidden';document.body.style.overflow='hidden';   // la pagina non scorre finche' il pannello e' aperto
+  document.addEventListener('touchmove',noscroll,{passive:false});
   document.body.appendChild(ov);fill();iv=setInterval(fill,250);
-  ov.addEventListener('click',function(e){if(e.target===ov||e.target.classList.contains('x'))close();});
+  ov.addEventListener('click',function(e){if(e.target.classList.contains('x'))close();});
 }
 var last=0;
 vd.addEventListener('click',function(){var n=Date.now();if(n-last<350){last=0;open();}else last=n;});
