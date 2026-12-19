@@ -4,7 +4,8 @@
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}img{max-width:100%}[hidden]{display:none!important}.wrap{height:calc(100vh - 4px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;height:calc(100dvh - 4px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important}.dock{padding-left:0!important;padding-right:0!important}</style>
 <meta name="theme-color" content="#12302D">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 /* Layout: stato e quattro pulsanti (Barca, PIN, Vento, Beat) in alto, pannello a scomparsa, disegno a reticolo orientato al vento con linea di partenza e tracciato, poi dati e tabella. */
 :root {
@@ -702,6 +703,7 @@ body { padding-block: 4px 0; }
     comm: { btn: 'Barca', title: 'Barca', hint: 'Memorizza le coordinate della barca del comitato, in basso a destra sulla linea di partenza. Scrivile qui a mano; il pulsante in alto usa invece l’ultimo item.', label: 'Barca' },
     pin:  { btn: 'PIN', title: 'PIN', hint: 'Memorizza le coordinate della boa di partenza, in basso a sinistra sulla linea. Scrivile qui a mano; il pulsante in alto usa invece l’ultimo item.', label: 'PIN' }
   };
+  var angs = { comm: null, pin: null };   // angolo bussola memorizzato: PIN visto dalla Barca (pin) / Barca vista dal PIN (comm)
   var rawPts = [], allPts = [], hpts = [], hrp = [], session = null;   // tutte le letture; inizio della serie corrente (ms)
   var pts = [];           // letture GPS [{n, t, lat, lon, acc}]
   var wind = 0, windStored = null, est = null, up = 0;   // vento in uso, vento memorizzato, stima dalla linea, direzione in alto nel campo
@@ -1722,7 +1724,8 @@ body { padding-block: 4px 0; }
         '<div class="field"><label for="' + key + '-lat">Latitudine</label><input id="' + key + '-lat" class="mono" type="text" readonly placeholder="39.9265 oppure 39°55.59’N"></div>' +
         '<div class="field"><label for="' + key + '-lon">Longitudine</label><input id="' + key + '-lon" class="mono" type="text" readonly placeholder="9.6535 oppure 9°39.21’E"></div>' +
         '</div>' +
-        '<div class="inline"><button type="button" class="btn" id="' + key + '-clear">Rimuovi</button></div>' +
+        '<div class="row"><div class="field"><label for="' + key + '-ang">' + (key === 'pin' ? 'Angolo bussola · la Barca vede il PIN (°)' : 'Angolo bussola · il PIN vede la Barca (°)') + '</label><input id="' + key + '-ang" class="mono" type="text" inputmode="numeric" placeholder="0-359"></div></div>' +
+        '<div class="inline"><button type="button" class="btn" id="' + key + '-angsave">Salva angolo</button><button type="button" class="btn" id="' + key + '-angmc">Prendi bussola</button><button type="button" class="btn" id="' + key + '-clear">Rimuovi</button></div>' +
         '<p class="msg" id="' + key + '-msg" aria-live="polite"></p>' +
         '<p class="saved" id="' + key + '-saved"></p></form></section>';
     });
@@ -2471,7 +2474,9 @@ body { padding-block: 4px 0; }
   // vento stimato: il beat è ortogonale alla linea PIN - Barca, con la PIN a sinistra guardando sopravento
   function recompute() {
     est = null;
-    if (marks.comm && marks.pin) {
+    var lb = angs.pin != null ? angs.pin : (angs.comm != null ? norm360(angs.comm + 180) : null);   // direzione Barca -> PIN data dall'angolo bussola, se c'e'
+    if (lb != null) est = norm360(Math.round(lb - 90));
+    else if (marks.comm && marks.pin) {
       var v = rel(marks.comm, marks.pin);
       if (Math.hypot(v.x, v.y) >= 5) est = norm360(Math.round(bearing(v) - 90));
     }
@@ -2512,23 +2517,28 @@ body { padding-block: 4px 0; }
     else { PANELS.forEach(function (n) { if (n !== 'manual' && !$('panel-' + n).hidden) setPanel(n); }); }   // dati del vento completi: Memorizza chiude il pannello
   }
   // un tocco memorizza l'ultima lettura GPS (verde), un secondo tocco cancella la memoria (rosso)
-  function toggleMark(key) {
+  function toggleMark(key, mode) {   // mode 'load': carica la posizione GPS (sovrascrive); mode 'del': azzera
     if (!canWrite(say)) return;
     var label = MARKS[key].label;
     var gpsBtn = document.getElementById('btn-gps'), gpsOnNow = !!gpsBtn && gpsBtn.getAttribute('aria-pressed') === 'true';
-    if (marks[key] && !gpsOnNow) {
+    if (mode === 'del') {
       Promise.all([db.doc('meta/' + key).delete()]).then(function () { say(''); }, function (e) { say(writeFail(e)); });
       return;
     }
     var last = pts[pts.length - 1];
     if (!last || gpsOnNow) {   // con GPS acceso (anche durante il countdown, quando non ci sono ancora item) la posizione e' quella GPS di adesso; il tocco la sovrascrive
-      if (navigator.geolocation) {
+      if (navigator.geolocation || window.VMG_lastPos) {
+        var put = function (la, lo, msg) { db.doc('meta/' + key).set({ lat: la, lon: lo, name: '', t: new Date().toISOString() }).then(function () { say(msg || ''); }, function (e) { say(writeFail(e)); }); };
+        var lp = window.VMG_lastPos;
+        if (lp && Date.now() - lp.t < 20000) { put(lp.lat, lp.lon, ''); return; }   // GPS acceso: uso l'ultima lettura continua (istantanea)
+        var fallback = function () {
+          if (last) { put(last.lat, last.lon, 'GPS non disponibile: uso ultimo punto.'); }
+          else if (lp) { put(lp.lat, lp.lon, 'GPS lento: uso l\u2019ultima lettura.'); }
+          else say('GPS non risponde: accendi il GPS, attendi il segnale e riprova.');
+        };
         say('Cerco la posizione GPS...');
-        navigator.geolocation.getCurrentPosition(function (pos) {
-          db.doc('meta/' + key).set({ lat: pos.coords.latitude, lon: pos.coords.longitude, name: '', t: new Date().toISOString() }).then(function () { say(''); }, function (e) { say(writeFail(e)); });
-        }, function () {
-          if (last) { db.doc('meta/' + key).set({ lat: last.lat, lon: last.lon, name: '', t: isFinite(last.t) ? new Date(last.t).toISOString() : new Date().toISOString() }).then(function () { say('GPS non disponibile: uso ultimo item.'); }, function (e) { say(writeFail(e)); }); }
-          else say('GPS non disponibile: accendi il GPS o scrivi le coordinate.');
+        navigator.geolocation.getCurrentPosition(function (pos) { put(pos.coords.latitude, pos.coords.longitude, ''); }, function () {
+          navigator.geolocation.getCurrentPosition(function (pos) { put(pos.coords.latitude, pos.coords.longitude, ''); }, fallback, { enableHighAccuracy: false, timeout: 15000, maximumAge: 120000 });
         }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 });
         return;
       }
@@ -2590,7 +2600,27 @@ body { padding-block: 4px 0; }
   PANELS.forEach(function (n) { $('btn-' + n).addEventListener('click', function () { setPanel(n); }); });
 
   ['comm', 'pin'].forEach(function (key) {
-    $('btn-' + key).addEventListener('click', function () { toggleMark(key); });
+    var tmr = null;   // 1 tocco = carica la posizione GPS, doppio tocco = azzera
+    $('btn-' + key).addEventListener('click', function () {
+      if (tmr) { clearTimeout(tmr); tmr = null; toggleMark(key, 'del'); return; }
+      tmr = setTimeout(function () { tmr = null; toggleMark(key, 'load'); }, 320);
+    });
+    var angShow = function () { var el = $(key + '-ang'); if (el && document.activeElement !== el) el.value = angs[key] == null ? '' : String(angs[key]); };
+    window['VMG_angShow_' + key] = angShow;
+    $(key + '-angsave').addEventListener('click', function () {
+      if (!canWrite(function (t) { mmsg(key, t); })) return;
+      var raw = String($(key + '-ang').value).replace(',', '.').trim();
+      if (raw === '') { db.doc('meta/ang' + key).delete().then(function () { mmsg(key, 'Angolo tolto.'); }, function (e) { mmsg(key, writeFail(e)); }); return; }
+      var d = parseFloat(raw);
+      if (!isFinite(d) || d < 0 || d > 360) { mmsg(key, 'Angolo non valido: scrivi un numero da 0 a 359.'); return; }
+      d = norm360(Math.round(d));
+      db.doc('meta/ang' + key).set({ deg: d }).then(function () { mmsg(key, 'Angolo ' + d + '° salvato.'); }, function (e) { mmsg(key, writeFail(e)); });
+    });
+    $(key + '-angmc').addEventListener('click', function () {
+      var mc = window.VMG_mc;
+      if (mc && mc.hdg != null) { $(key + '-ang').value = String(norm360(Math.round(mc.hdg))); mmsg(key, 'Bussola ' + $(key + '-ang').value + '°: tocca Salva angolo.'); }
+      else mmsg(key, 'Nessun segnale dalla bussola: scrivi l\u2019angolo.');
+    });
     $(key + '-clear').addEventListener('click', function () {
       if (!canWrite(function (t) { mmsg(key, t); })) return;
       db.doc('meta/' + key).delete().then(function () { mmsg(key, ''); }, function (e) { mmsg(key, writeFail(e)); });
@@ -2995,6 +3025,14 @@ body { padding-block: 4px 0; }
         render();
       }, function () { showNote('Non riesco a leggere ' + MARKS[key].label + '.'); });
     });
+    ['comm', 'pin'].forEach(function (key) {
+      db.doc('meta/ang' + key).onSnapshot(function (snap) {
+        var a = snap.exists ? snap.data() : null;
+        angs[key] = (a && isFinite(Number(a.deg))) ? norm360(Math.round(Number(a.deg))) : null;
+        if (window['VMG_angShow_' + key]) window['VMG_angShow_' + key]();
+        render();
+      }, function () {});
+    });
     db.doc('meta/wind').onSnapshot(function (snap) {
       if (!snap.metadata.fromCache) settle();
       var w = snap.exists ? snap.data() : null;
@@ -3159,7 +3197,7 @@ setInterval(function(){
 (function(){
 var z=document.getElementById('btn-zoom');if(!z)return;
 z.textContent='Z';z.setAttribute('aria-label','Zoom');
-var mc=document.createElement('button');mc.type='button';mc.className='btn';mc.id='btn-mc';mc.textContent='MC';mc.setAttribute('aria-label','Bussola: il goniometro ruota');
+var mc=document.createElement('button');mc.type='button';mc.className='btn';mc.id='btn-mc';mc.textContent='MC';mc.setAttribute('aria-label','Goniometro mobile con la bussola');
 var on=false;try{on=localStorage.getItem('vmg-mc')==='1';}catch(e){}
 mc.setAttribute('aria-pressed',on?'true':'false');z.parentNode.insertBefore(mc,z.nextSibling);
 var st=window.VMG_mc={on:on,hdg:null},last=0,lastEv=0,lastDraw=0,listening=false;
@@ -3179,7 +3217,7 @@ function feed(h){
  lastEv=Date.now();
  if(st.hdg==null)st.hdg=h;else{var d=((h-st.hdg+540)%360)-180;st.hdg=(st.hdg+0.25*d+360)%360;}
  mc.removeAttribute('data-nosig');toast(('00'+(Math.round(st.hdg)%360)).slice(-3)+'°');
- if(Math.abs(((st.hdg-last+540)%360)-180)>=1.5){last=st.hdg;rd();}
+ if(Math.abs(((st.hdg-last+540)%360)-180)>=1.5){last=st.hdg;if(on)rd();}
 }
 function toast(m){try{var d=document.getElementById('mc-toast');if(!d){d=document.createElement('div');d.id='mc-toast';d.style.cssText='flex:0 0 auto;min-width:0;height:38px;display:flex;align-items:center;justify-content:center;background:#1B2200;color:#C6E000;border:2px solid #C6E000;border-radius:8px;font:800 1.45rem/1 system-ui,sans-serif;padding:0 6px;box-sizing:border-box;pointer-events:none';var dt=document.getElementById('btn-manual');if(dt&&dt.parentNode)dt.parentNode.insertBefore(d,dt);else document.body.appendChild(d);}if(!m){d.textContent='---°';d.style.opacity='.45';return;}d.style.opacity='1';d.textContent=m;}catch(e){}}
 try{toast('');}catch(e){}
@@ -3197,22 +3235,21 @@ function startSensor(){if(sens||!window.AbsoluteOrientationSensor)return;
 function listen(){if(listening)return;listening=true;
  window.addEventListener('deviceorientationabsolute',onev,true);window.addEventListener('deviceorientation',function(e){if(Date.now()-lastEv>1500||e.webkitCompassHeading!=null)onev(e);},true);}
 function setOn(v){on=v;st.on=v;mc.setAttribute('aria-pressed',v?'true':'false');try{localStorage.setItem('vmg-mc',v?'1':'0');}catch(e){}
- if(!v){st.hdg=null;mc.removeAttribute('data-nosig');toast('');rd();return;}
- mc.setAttribute('data-nosig','1');
- var go=function(){listen();};
- lastEv=0;setTimeout(function(){if(on&&!lastEv)startSensor();},1500);
- go();try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){DeviceOrientationEvent.requestPermission().catch(function(){});}}catch(e){}
- rd();}
+ if(v&&st.hdg==null)mc.setAttribute('data-nosig','1');else mc.removeAttribute('data-nosig');
+ try{if(v&&window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){DeviceOrientationEvent.requestPermission().catch(function(){});}}catch(e){}
+ lastDraw=0;rd();}
 var lastClk=0,prevOn=false,prevHdg=null;
 function setWind(h){var i=document.getElementById('wind-deg'),f=document.getElementById('wind-form');if(!i||!f)return false;
  i.value=String(Math.round(h)%360);try{f.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}));}catch(e){return false;}return true;}
 mc.addEventListener('click',function(){var now=Date.now();
  if(lastClk&&now-lastClk<450){lastClk=0;setOn(prevOn);
-  if(prevOn&&prevHdg!=null){st.hdg=prevHdg;last=prevHdg;setWind(prevHdg);}
+  if(prevHdg!=null){setWind(prevHdg);}
   return;}
  lastClk=now;prevOn=on;prevHdg=st.hdg;setOn(!on);});
-setInterval(function(){if(!on)return;if(Date.now()-lastEv>3000){if(st.hdg!=null){st.hdg=null;mc.setAttribute('data-nosig','1');toast('');lastDraw=0;rd();}}},1000);
-if(on){mc.setAttribute('data-nosig','1');listen();setTimeout(function(){if(on&&!lastEv)startSensor();},1500);}
+setInterval(function(){if(Date.now()-lastEv>3000){if(st.hdg!=null){st.hdg=null;if(on)mc.setAttribute('data-nosig','1');toast('');lastDraw=0;rd();}}},1000);
+if(on)mc.setAttribute('data-nosig','1');listen();setTimeout(function(){if(!lastEv)startSensor();},1500);   // la bussola in alto e' sempre attiva; MC decide solo se il goniometro ruota
+// iOS: il permesso sensori si chiede al primo tocco sulla pagina
+try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){document.addEventListener('click',function ask(){document.removeEventListener('click',ask,true);try{DeviceOrientationEvent.requestPermission().catch(function(){});}catch(e){}},true);}}catch(e){}
 })();
 </script>
 
@@ -3302,12 +3339,13 @@ function onPos(pos){var c=pos.coords,t=pos.timestamp||Date.now(),sp=null;
  if(typeof c.speed==='number'&&isFinite(c.speed)&&c.speed>=0)sp=c.speed;
  else if(prev){var dt=(t-prev.t)/1000;if(dt>=0.5&&dt<=15)sp=R(prev.la,prev.lo,c.latitude,c.longitude)/dt;}
  prev={la:c.latitude,lo:c.longitude,t:t};
+ window.VMG_lastPos={lat:c.latitude,lon:c.longitude,t:Date.now()};
  if(sp!=null){kt=sp*1.943844;tOk=Date.now();}
  try{if(window.VMG_onFix)window.VMG_onFix(pos);}catch(x){}
  show();}
 function show(){var s='\u2013';if(kt!=null&&Date.now()-tOk<8000)s=(kt<0.15?0:kt).toFixed(1).replace('.',',');if(v.textContent!==s)v.textContent=s;}
 function start(){if(wid!=null||!navigator.geolocation)return;try{wid=navigator.geolocation.watchPosition(onPos,function(){},{enableHighAccuracy:true,maximumAge:0,timeout:20000});}catch(e){}}
-function stop(){if(wid!=null){try{navigator.geolocation.clearWatch(wid);}catch(e){}}wid=null;prev=null;kt=null;show();}
+function stop(){if(wid!=null){try{navigator.geolocation.clearWatch(wid);}catch(e){}}wid=null;prev=null;kt=null;window.VMG_lastPos=null;show();}
 function sync(){if(g.getAttribute('aria-pressed')==='true')start();else stop();}
 try{new MutationObserver(sync).observe(g,{attributes:true,attributeFilter:['aria-pressed']});}catch(e){}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&g.getAttribute('aria-pressed')==='true'){stop();start();}});
@@ -3628,4 +3666,7 @@ document.getElementById('bk-exp').onclick=function(){try{var b=new Blob([window.
 document.getElementById('bk-imp').onclick=function(){document.getElementById('bk-file').click();};
 document.getElementById('bk-file').onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{window.VMG_IMPORT(r.result);m.textContent='Dati importati.';}catch(x){m.textContent='File non valido.';}};r.readAsText(f);};})();
 </script>
-
+<script>
+/* app offline: registra il file di servizio (solo con indirizzo sicuro https o localhost) */
+try{if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}}catch(e){}
+</script>
