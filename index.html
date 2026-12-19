@@ -3636,12 +3636,16 @@ function html(){
   else if(reg0==='STABILE'){sv=poppa?'VAI A '+sd:'ALLA LAYLINE '+sd;ss='VENTO STABILE';}
   else if(reg0==='PULSANTE'||reg0==='INSTABILE'){sv='AGLI ESTREMI';ss='CERCA PRESSIONE';}
   var bt=g('val-beat').replace(/\s*mn$/i,'')||'–';
+  var regItems=reg.split(' · '),subs=[];   // indicazioni del verdetto come nella base (senza ripetere il regime, che ha la sua casella)
+  var vs=vd.querySelectorAll('.vsub');for(var qi=0;qi<vs.length;qi++){vs[qi].textContent.split(' · ').forEach(function(t){t=t.replace(/\s+/g,' ').trim();if(t&&regItems.indexOf(t)<0&&subs.indexOf(t)<0)subs.push(t);});}
+  var dl=document.getElementById('btn-dly'),dtx=dl?dl.textContent.replace(/\s+/g,' ').trim():'',cnt=(dtx&&dtx.charAt(0)!=='+')?dtx:(g('cnt-v')||'–');   // countdown che scorre: partenza (se in corso), altrimenti COUNT
+  var layLab=(typeof ls==='number'&&isFinite(ls))?'LAYLINE '+sd:'LAYLINE';
   return '<div class="gr">'
    +cell('','WIND',wd,'','btn-wind')+cell('','BUSSOLA',bus,'','mc-toast')+'<div class="h2">'+cell('','KNOT',ws||'–','','btn-wspd')+cell('','BEAT',bt,'MN','btn-beat')+'</div>'
    +cell('t2','SX '+ph,sx?sx+'°':'–','','tack-l')+cell('t2','GPS KT',gk,'','@spd-v')+cell('t2','DX '+ph,dx?dx+'°':'–','','tack-r')
    +cell('','TARGET KN',trg||'–','',poppa?'d-trgp':'d-trgb')+cell('','PRUA',pm?pm[1]+'°':'–','','rp-prua')+cell('','VMG KN',vmg,'','d-vmg')
-   +'<div class="w2">'+cell('notit','',main,'','verdict')+cell('v','VENTO',reg.split(' · ')[0],reg.split(' · ').slice(1).join(' · '),'btn-regime')+'</div>'
-   +'<div class="w2 l">'+cell('lay','STRATEGIA',sv,ss,'btn-regime')+cell('','LAYLINE MIN',dv,'','t-lay')+'</div>'
+   +'<div class="w2">'+cell('notit','',main,subs.join(' · '),'verdict')+cell('v','VENTO',reg.split(' · ')[0],reg.split(' · ').slice(1).join(' · '),'btn-regime')+'</div>'
+   +'<div class="w2 l">'+cell('lay','STRATEGIA',sv,ss,'btn-regime')+'<div class="h3">'+cell('lay2',layLab,dv,'MIN','t-lay')+cell('cnt','COUNT',cnt,'','eta')+'</div>'+'</div>'
    +'</div>';
 }
 function solid(el){var e=el;while(e&&e.nodeType===1){var c=getComputedStyle(e).backgroundColor;if(/^color\(/.test(c)&&!/\/\s*0(\.0*)?\)/.test(c))return c;var m=/rgba?\(([^)]+)\)/.exec(c);if(m){var p=m[1].split(',');if(p.length<4||parseFloat(p[3])>0.05)return c;}e=e.parentNode;}return '#fff';}
@@ -3655,7 +3659,7 @@ function paint(){   // stessi colori dei campi della base
 }
 function fill(){if(!ov)return;ov.querySelector('.body').innerHTML=html();paint();}
 function noscroll(e){if(ov&&!ov.contains(e.target))e.preventDefault();}
-function close(){if(ov){ov.remove();ov=null;document.documentElement.style.overflow=prevOv[0];document.body.style.overflow=prevOv[1];document.body.style.paddingBottom=prevOv[2];document.removeEventListener('touchmove',noscroll,{passive:false});try{window.scrollTo(0,prevY);}catch(e){}}clearInterval(iv);iv=null;}
+function close(){if(ov){ov.remove();ov=null;document.documentElement.style.overflow=prevOv[0];document.body.style.overflow=prevOv[1];document.body.style.paddingBottom=prevOv[2];document.removeEventListener('touchmove',noscroll,{passive:false});try{var wq=document.querySelector('.wrap[data-vpop]');if(wq){wq.style.transform='';wq.style.transformOrigin='';wq.removeAttribute('data-vpop');}window.scrollTo(0,prevY);}catch(e){}}clearInterval(iv);iv=null;}
 function open(){
   if(ov)return;
   ov=document.createElement('div');ov.id='v-pop';
@@ -3665,7 +3669,7 @@ function open(){
   st.textContent='#v-pop{position:fixed;left:0;right:0;bottom:0;height:44vh;z-index:99998;background:#0a1216;border-top:3px solid #E0F000;border-radius:14px 14px 0 0;padding:5px 5px calc(5px + env(safe-area-inset-bottom,0px));box-sizing:border-box;display:flex;touch-action:none;overscroll-behavior:contain}'
   +'#v-pop .card{position:relative;flex:1;display:flex;min-width:0}#v-pop .body{flex:1;display:flex;min-width:0}'
   +'#v-pop .gr{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1fr 1.3fr 1fr 1.1fr 1fr;gap:3px;min-width:0}'
-  +'#v-pop .w2{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:4px;min-width:0}#v-pop .w2.l{grid-template-columns:1fr 1fr}#v-pop .h2{display:grid;grid-template-columns:1fr 1fr;gap:3px;min-width:0}#v-pop .h2 .c b{font-size:clamp(.8rem,3.2vh,1.25rem)}'
+  +'#v-pop .w2{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:4px;min-width:0}#v-pop .w2.l{grid-template-columns:1fr 1fr}#v-pop .h2{display:grid;grid-template-columns:1fr 1fr;gap:3px;min-width:0}#v-pop .h3{display:grid;grid-template-columns:3fr 1fr;gap:3px;min-width:0}#v-pop .h3 .cnt b{font-size:clamp(.8rem,3vh,1.2rem)}#v-pop .notit i{font-size:clamp(.5rem,1.6vh,.7rem);line-height:1.1;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;max-width:100%}#v-pop .h2 .c b{font-size:clamp(.8rem,3.2vh,1.25rem)}'
   +'#v-pop .c{background:#12222a;border:2px solid #2c4650;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1px 2px;gap:1px;min-width:0;overflow:hidden;text-align:center;line-height:1}'
   +'#v-pop .c small{font:800 clamp(.48rem,1.5vh,.66rem) system-ui,sans-serif;letter-spacing:.1em;color:#E0F000}'
   +'#v-pop .c b{font:800 clamp(.95rem,3.8vh,1.6rem)/1.05 system-ui,sans-serif;color:#F2F8FA;font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere}'
@@ -3674,9 +3678,10 @@ function open(){
   +'#v-pop .x{position:absolute;top:-17px;left:6px;z-index:2;width:34px;height:34px;box-shadow:0 2px 8px rgba(0,0,0,.4);border:0;border-radius:8px;background:#E0F000;color:#111;font-size:22px;font-weight:800;line-height:1;padding:0}';
   document.head.appendChild(st);
   prevOv=[document.documentElement.style.overflow,document.body.style.overflow,document.body.style.paddingBottom];prevY=window.pageYOffset||0;
-  try{   // il campo scorre verso l'alto, cosi' resta tutto visibile sopra il pannello
-    var big=null,ba=0,sv=document.getElementsByTagName('svg');for(var q=0;q<sv.length;q++){var rr=sv[q].getBoundingClientRect();if(rr.width*rr.height>ba){ba=rr.width*rr.height;big=sv[q];}}
-    if(big){var need=big.getBoundingClientRect().bottom-window.innerHeight*0.56+4;if(need>0){document.body.style.paddingBottom='calc('+(prevOv[2]||'0px')+' + 44vh)';window.scrollBy(0,need);}}
+  try{   // il campo sale e, se serve, si rimpicciolisce un poco: resta tutto visibile sopra il pannello
+    var pl=document.querySelector('section.plot'),wr=pl&&pl.closest('.wrap')||document.querySelector('.wrap');
+    if(pl&&wr){var pr=pl.getBoundingClientRect(),wb=wr.getBoundingClientRect(),av=window.innerHeight*0.56-6,sc=Math.min(1,av/pr.height),ty=-(pr.top-3);
+      wr.style.transformOrigin='50% '+(pr.top-wb.top)+'px';wr.style.transform='translateY('+ty+'px) scale('+sc+')';wr.setAttribute('data-vpop','1');}
   }catch(e){}
   document.documentElement.style.overflow='hidden';document.body.style.overflow='hidden';   // la pagina non scorre finche' il pannello e' aperto
   document.addEventListener('touchmove',noscroll,{passive:false});
