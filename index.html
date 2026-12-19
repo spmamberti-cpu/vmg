@@ -200,7 +200,7 @@ h2 { font-family: var(--font-display); font-weight: 500; font-size: 1.05rem; mar
 .dock .testrow #d-vmg { grid-column: 6 / 8; background: #00D1FF; border-color: #00D1FF; }
 .dock .testrow .sugg { grid-row: 2; display: block; font-family: inherit; font-size: .7rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); line-height: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dock .testrow .sugg span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-body:not(.showdata) .redund, body:not(.showdata) #val-comm, body:not(.showdata) #val-pin { display: none !important; }
+body:not(.showdata) .redund { display: none !important; }
 .btn-lab { text-transform: uppercase; font-weight: 700; }
 body.kb .dock { display: none !important; }
 .dock .testrow { grid-template-rows: 52px 20px 20px auto; }
@@ -1751,6 +1751,14 @@ body { padding-block: 4px 0; }
     }, function (e) { mmsg(key, writeFail(e)); });
   }
 
+  function paintAng() {   // PIN: angolo a cui la Barca vede il PIN; Barca: angolo a cui il PIN vede la Barca. Prima l'angolo bussola salvato, poi quello dalle coordinate
+    var cp = null, cc = null;
+    if (gm && gm.comm && gm.pin) { var vb = rel(gm.pin, gm.comm); if (Math.hypot(vb.x, vb.y) >= 1) { cp = norm360(Math.round(bearing(vb))); cc = norm360(cp + 180); } }
+    var vp = angs.pin != null ? angs.pin : cp, vc = angs.comm != null ? angs.comm : cc;
+    var f = function (v) { return v == null ? '---°' : ('00' + v).slice(-3) + '°'; };
+    if ($('val-pin')) $('val-pin').textContent = f(vp);
+    if ($('val-comm')) $('val-comm').textContent = f(vc);
+  }
   function syncMarkPanel(key) {
     var m = marks[key];
     var set = function (id, v) { var el = $(id); if (el && document.activeElement !== el) el.value = v; };
@@ -1758,7 +1766,7 @@ body { padding-block: 4px 0; }
     set(key + '-lon', m ? m.lon.toFixed(6) : '');
     set(key + '-name', m ? m.name : '');
     $(key + '-saved').textContent = m ? 'Memorizzata: ' + m.lat.toFixed(6) + ', ' + m.lon.toFixed(6) + (isFinite(Date.parse(m.t)) ? ' · ' + fmtTime(Date.parse(m.t)) : '') : 'Non ancora memorizzata.';
-    $('val-' + key).textContent = '';   // lo stato si legge dal colore
+    paintAng();   // sul pulsante c'è sempre l'angolo; lo stato si legge dal colore
     $('btn-' + key).setAttribute('data-state', m ? 'on' : 'off');
   }
 
@@ -2418,14 +2426,7 @@ body { padding-block: 4px 0; }
       var br = norm360(Math.round(bearing(rel(gm.pin, marks.comm))));
       $('pin-saved').textContent = 'Stimato: 100 m · ' + br + '° ' + cardOf(br) + ' dalla Barca';
     }
-    // gradi bussola sui pulsanti: PIN dalla Barca, Barca dal PIN
-    if (gm.comm && gm.pin) {
-      var vb = rel(gm.pin, gm.comm);
-      if (Math.hypot(vb.x, vb.y) >= 1) {
-        $('val-pin').textContent = Math.round(bearing(vb)) + '°';
-        $('val-comm').textContent = norm360(Math.round(bearing(vb)) + 180) + '°';
-      }
-    }
+    paintAng();   // gradi bussola sui pulsanti: sempre visibili
     var dc = '';
     if (marks.comm && marks.pin) {
       var dv = rel(marks.comm, marks.pin), dm = Math.hypot(dv.x, dv.y);
@@ -2474,7 +2475,7 @@ body { padding-block: 4px 0; }
   // vento stimato: il beat è ortogonale alla linea PIN - Barca, con la PIN a sinistra guardando sopravento
   function recompute() {
     est = null;
-    var lb = angs.pin != null ? angs.pin : (angs.comm != null ? norm360(angs.comm + 180) : null);   // direzione Barca -> PIN data dall'angolo bussola, se c'e'
+    var lb = angs.comm != null ? angs.comm : (angs.pin != null ? norm360(angs.pin + 180) : null);   // direzione PIN -> Barca data dall'angolo bussola (Barca vista dal PIN, oppure PIN visto dalla Barca + 180), se c'e'
     if (lb != null) est = norm360(Math.round(lb - 90));
     else if (marks.comm && marks.pin) {
       var v = rel(marks.comm, marks.pin);
@@ -2517,24 +2518,32 @@ body { padding-block: 4px 0; }
     else { PANELS.forEach(function (n) { if (n !== 'manual' && !$('panel-' + n).hidden) setPanel(n); }); }   // dati del vento completi: Memorizza chiude il pannello
   }
   // un tocco memorizza l'ultima lettura GPS (verde), un secondo tocco cancella la memoria (rosso)
+  function flash(msg) {   // avviso ben visibile in alto, sparisce da solo
+    try {
+      var d = document.getElementById('mk-flash');
+      if (!d) { d = document.createElement('div'); d.id = 'mk-flash'; d.setAttribute('role', 'status'); document.body.appendChild(d); }
+      d.textContent = msg; d.style.display = 'block';
+      clearTimeout(d._t); d._t = setTimeout(function () { d.style.display = 'none'; }, 3500);
+    } catch (e) {}
+  }
   function toggleMark(key, mode) {   // mode 'load': carica la posizione GPS (sovrascrive); mode 'del': azzera
     if (!canWrite(say)) return;
-    var label = MARKS[key].label;
+    var label = MARKS[key].label, NM = key === 'comm' ? 'BARCA' : 'PIN';
     var gpsBtn = document.getElementById('btn-gps'), gpsOnNow = !!gpsBtn && gpsBtn.getAttribute('aria-pressed') === 'true';
     if (mode === 'del') {
-      Promise.all([db.doc('meta/' + key).delete()]).then(function () { say(''); }, function (e) { say(writeFail(e)); });
+      Promise.all([db.doc('meta/' + key).delete()]).then(function () { say(''); flash(NM + ' AZZERATA'); }, function (e) { say(writeFail(e)); flash(writeFail(e)); });
       return;
     }
     var last = pts[pts.length - 1];
     if (!last || gpsOnNow) {   // con GPS acceso (anche durante il countdown, quando non ci sono ancora item) la posizione e' quella GPS di adesso; il tocco la sovrascrive
       if (navigator.geolocation || window.VMG_lastPos) {
-        var put = function (la, lo, msg) { db.doc('meta/' + key).set({ lat: la, lon: lo, name: '', t: new Date().toISOString() }).then(function () { say(msg || ''); }, function (e) { say(writeFail(e)); }); };
+        var put = function (la, lo, msg) { db.doc('meta/' + key).set({ lat: la, lon: lo, name: '', t: new Date().toISOString() }).then(function () { say(msg || ''); flash(NM + ' CARICATA' + (msg ? ' · ' + msg : '')); }, function (e) { say(writeFail(e)); flash(writeFail(e)); }); };
         var lp = window.VMG_lastPos;
         if (lp && Date.now() - lp.t < 20000) { put(lp.lat, lp.lon, ''); return; }   // GPS acceso: uso l'ultima lettura continua (istantanea)
         var fallback = function () {
           if (last) { put(last.lat, last.lon, 'GPS non disponibile: uso ultimo punto.'); }
           else if (lp) { put(lp.lat, lp.lon, 'GPS lento: uso l\u2019ultima lettura.'); }
-          else say('GPS non risponde: accendi il GPS, attendi il segnale e riprova.');
+          else { say('GPS non risponde: accendi il GPS, attendi il segnale e riprova.'); flash(NM + ' NON CARICATA · GPS non risponde: accendi il GPS e riprova'); }
         };
         say('Cerco la posizione GPS...');
         navigator.geolocation.getCurrentPosition(function (pos) { put(pos.coords.latitude, pos.coords.longitude, ''); }, function () {
@@ -2542,7 +2551,7 @@ body { padding-block: 4px 0; }
         }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 });
         return;
       }
-      if (!last) { say('Nessuna posizione: accendi il GPS o scrivi le coordinate.'); return; }
+      if (!last) { say('Nessuna posizione: accendi il GPS o scrivi le coordinate.'); flash(NM + ' NON CARICATA · accendi il GPS'); return; }
     }
     var mins = isFinite(last.t) ? Math.round((Date.now() - last.t) / 60000) : null;
     var t = isFinite(last.t) ? new Date(last.t).toISOString() : new Date().toISOString();
@@ -2551,7 +2560,7 @@ body { padding-block: 4px 0; }
     };
     var p = go();
     p.then(function () {
-      say(mins > 5 ? 'Item di ' + mins + ' minuti fa.' : '');
+      say(mins > 5 ? 'Item di ' + mins + ' minuti fa.' : ''); flash(NM + ' CARICATA' + (mins > 5 ? ' · punto di ' + mins + ' min fa' : ''));
     }, function (e) { say(writeFail(e)); });
   }
   function setPanel(which) {
@@ -3030,6 +3039,7 @@ body { padding-block: 4px 0; }
         var a = snap.exists ? snap.data() : null;
         angs[key] = (a && isFinite(Number(a.deg))) ? norm360(Math.round(Number(a.deg))) : null;
         if (window['VMG_angShow_' + key]) window['VMG_angShow_' + key]();
+        syncMarkPanel(key);
         render();
       }, function () {});
     });
@@ -3139,6 +3149,9 @@ body { padding-block: 4px 0; }
 #btn-zoom,#btn-mc{width:38px!important;height:38px!important;min-width:0!important;min-height:0!important;padding:0!important;flex:0 0 38px;font-weight:800;font-size:1rem;display:inline-flex;align-items:center;justify-content:center}
 #btn-mc[aria-pressed="true"]{background:#C6E000;color:#1B2200;border-color:#C6E000}
 #btn-mc[data-nosig="1"]{opacity:.55}
+#btn-comm .btn-val,#btn-pin .btn-val{display:block!important;font-size:.8rem;font-weight:800;line-height:1;opacity:1;margin-top:2px;letter-spacing:.02em}
+#btn-comm,#btn-pin{line-height:1.05}
+#mk-flash{display:none;position:fixed;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top,0px));z-index:400;max-width:92vw;padding:10px 14px;border-radius:10px;background:#1B2200;color:#C6E000;border:2px solid #C6E000;font:800 1.05rem/1.2 system-ui,sans-serif;text-align:center;box-shadow:0 4px 18px rgba(0,0,0,.35)}
 </style>
 <script>
 (function(){
