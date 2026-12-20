@@ -1156,6 +1156,21 @@ body { padding-block: 4px 0; }
   var azLen = function (sn) { var L = 0; (sn || []).forEach(function (bd) { for (var i = 1; i < bd.length; i++) L += Math.hypot(bd[i][0] - bd[i - 1][0], bd[i][1] - bd[i - 1][1]); }); return L; };
   var azHist = [];   // storia del numero della blu a ogni punto (per la tendenza del lato opposto)
   var simKeyC = '', simCacheC = null;   // percorso azzurro (altro lato del campo, stessi bordi e stesso tempo della barca reale)
+  function mmss(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2); }
+  function simTimes(fs) {   // dalla scia fucsia: tempo fino alla prossima virata (per) e fino alla boa (boa), contati dall'ultimo punto
+    var A = window.VMG_simA, r = { per: null, boa: null };
+    if (!A || A.fase !== fs) return r;
+    var el = (Date.now() - A.t0) / 1000;
+    if (!(el >= -5) || el > A.time + 120) return r;
+    el = Math.max(0, el);
+    var rem = A.time - el;
+    if (rem > 0) r.boa = rem;
+    var cum = 0;
+    for (var i = 0; i < A.bs.length; i++) { cum += A.bs[i]; if (cum > el) { r.per = cum - el; break; } }
+    return r;
+  }
+  window.VMG_simTimes = function () { return simTimes(fase); };
+  setInterval(function () { try { var T = simTimes(fase), a = document.getElementById('vper'), b = document.getElementById('vboa'); if (a && T.per != null) a.textContent = 'PER ' + mmss(T.per); if (b && b.getAttribute('data-t') === '1' && T.boa != null) b.textContent = b.getAttribute('data-l') + ' \u00B7 ' + mmss(T.boa); } catch (e) {} }, 1000);
   function fmtT(sec) { sec = Math.round(sec); var m = Math.floor(sec / 60); return m ? m + ' min ' + (sec % 60 ? (sec % 60) + ' s' : '') : sec + ' s'; }
   var YL0 = 876.4;
 
@@ -1421,6 +1436,7 @@ body { padding-block: 4px 0; }
     });
     if (azSnapM || azSnapP) s += '<text class="svg-sim-ct" font-size="' + (vs * 0.022).toFixed(1) + '" text-anchor="middle" x="' + (vx + vs * 0.5).toFixed(1) + '" y="' + (vy + vs * 0.985).toFixed(1) + '">scie ferme: bolina 1 ' + (azSnapM ? '✓' : '–') + ' · poppa 1 ' + (azSnapP ? '✓' : '–') + (fase === 0 ? ' (da B1)' : '') + '</text>';   // stato delle scie ferme (anche se fuori dall'inquadratura dello zoom)
     var simTxt = '';
+    if (!(simOn && gm.comm)) window.VMG_simA = null;
     if (simOn && gm.comm) {
       var spi = -1;
       if (simFrom === 'last' && pts.length) spi = pts.length - 1;   // segue sempre l'ultimo item: se arriva o cambia un item, la simulazione riparte da lì
@@ -1444,6 +1460,7 @@ body { padding-block: 4px 0; }
         }
         simCache = { A: best, B: opp, note: '' }; }
       var A = simCache.A, B = simCache.B, delayMin = null;   // A = migliore (fucsia), B = soluzione opposta, partendo sull'altra mura (grigia)
+      try { window.VMG_simA = (A && spi >= 0 && pts[spi] && isFinite(pts[spi].t)) ? { time: A.time, bs: simBoards(A).map(function (q) { return q.s; }), t0: pts[spi].t, fase: fase } : null; } catch (e) { window.VMG_simA = null; }
       if (A && B) {
         delayMin = (B.time - A.time) / 60;
       } else if (!A && B) { A = B; B = null; }
@@ -2341,8 +2358,11 @@ body { padding-block: 4px 0; }
     var nlTxt = '';   // layline piu' vicina in lunghezze, solo se entro 5
     try { window.VMG_laySec = (layKeyUse && isFinite(layKeyUse.sec)) ? layKeyUse.sec : null; window.VMG_stSide = layKeyUse ? (layKeyUse.conv === 'R' ? 'DX' : 'SX') : (meanShift > 0 ? 'DX' : 'SX'); window.VMG_reg = regUse; } catch (e) {}
     try { window.VMG_nearD = (typeof nearD !== 'undefined') ? nearD : null; if (!poppa && typeof nearD !== 'undefined' && nearD != null && isFinite(nearD) && nearD <= 5 * 7.32) { var nlN = Math.round(nearD / 7.32); nlTxt = nearD < 0 ? 'OLTRE LA LAYLINE' : 'LAYLINE ' + nlN + (nlN === 1 ? ' LUNGHEZZA' : ' LUNGHEZZE'); } } catch (e) { nlTxt = ''; }
-    var vl2 = [nlTxt].concat(vcondH).filter(function (x) { return x; }).join(' · ');   // una riga sola: tempo, condizioni e regime stimato
-    $('verdict').innerHTML = vTxt + (vl2 ? '<span class="vsub vcond">' + vl2 + '</span>' : '') + (distBox ? '<span class="vsub vdist">' + distBox + '</span>' : '');
+    var sT = simTimes(fase), perHtml = '';   // tempi dalla scia fucsia: quanto continuare e quanto manca alla boa
+    if (vTxt === 'CONTINUA' && sT.per != null) perHtml = '<span id="vper">PER ' + mmss(sT.per) + '</span>';
+    if (sT.boa != null) distBox = (poppa ? 'CANCELLO' : (fase % 2 === 0 ? 'BOA 1' : 'BOA')) + ' \u00B7 ' + mmss(sT.boa);
+    var vl2 = [perHtml, nlTxt].concat(vcondH).filter(function (x) { return x; }).join(' · ');   // una riga sola: tempo, condizioni e regime stimato
+    $('verdict').innerHTML = vTxt + (vl2 ? '<span class="vsub vcond">' + vl2 + '</span>' : '') + (distBox ? '<span class="vsub vdist" id="vboa" data-l="' + (poppa ? 'CANCELLO' : (fase % 2 === 0 ? 'BOA 1' : 'BOA')) + '" data-t="' + (sT.boa != null ? '1' : '') + '">' + distBox + '</span>' : '');
     $('eta-l').textContent = poppa ? 'ETA CANCELLO' : 'ETA BOA';
     $('eta-v').textContent = etaSec != null && isFinite(etaSec) && etaSec > 0 ? Math.floor(Math.round(etaSec) / 60) + ':' + ('0' + (Math.round(etaSec) % 60)).slice(-2) : '–';
     $('verdict').setAttribute('data-v', (fl.length || pinkV !== null) ? (vTxt === 'VIRA' || vTxt === 'STRAMBA' ? 'vira' : 'continua') : '');
