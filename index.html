@@ -3778,7 +3778,7 @@ function open(){
   prevOv=[document.documentElement.style.overflow,document.body.style.overflow,document.body.style.paddingBottom];prevY=window.pageYOffset||0;
   try{   // il campo sale e, se serve, si rimpicciolisce un poco: resta tutto visibile sopra il pannello
     var pl=document.querySelector('section.plot'),wr=pl&&pl.closest('.wrap')||document.querySelector('.wrap');
-    if(pl&&wr){var pr=pl.getBoundingClientRect(),wb=wr.getBoundingClientRect(),av=window.innerHeight*0.60-6,sc=Math.min(1,av/pr.height),ty=-(pr.top-3);
+    if(pl&&wr){var pr=pl.getBoundingClientRect(),wb=wr.getBoundingClientRect(),ih=window.innerHeight,ph=pr.height,H0=ih*0.44,H=(3+ph<=ih-H0-6)?Math.max(H0,Math.min(ih*0.52,ih-(3+ph)-4)):H0,av=ih-H-6,sc=Math.min(1,av/ph),ty=-(pr.top-3);ov.style.height=Math.round(H)+'px';
       wr.style.transformOrigin='50% '+(pr.top-wb.top)+'px';wr.style.transform='translateY('+ty+'px) scale('+sc+')';wr.setAttribute('data-vpop','1');}
   }catch(e){}
   document.documentElement.style.overflow='hidden';document.body.style.overflow='hidden';   // la pagina non scorre finche' il pannello e' aperto
