@@ -645,7 +645,7 @@ body { padding-block: 4px 0; }
       <input id="t-prua" class="mono" type="text" inputmode="numeric" placeholder="—" aria-label="Prua in gradi">
       <input id="t-vel" class="mono" type="text" inputmode="decimal" placeholder="—" aria-label="Velocità in nodi">
       <input id="t-sec" class="mono" type="text" inputmode="none" value="1'" data-sec="60" readonly aria-label="Tempo: 1 o 2 minuti">
-      <div class="tside"><button type="button" class="btn primary" id="btn-add">XP</button><div class="trg trgh" id="d-trgh" aria-label="Prua target"><b id="d-trg-dx">DX –</b><b id="d-trg-sx">SX –</b></div></div>
+      <div class="tside"><button type="button" class="btn primary" id="btn-add">XP</button><div class="trg trgh" id="d-trgh" aria-label="Prua target"><b id="d-trg-dx">SX –</b><b id="d-trg-sx">DX –</b></div></div>
     </div>
     <button type="button" class="btn primary" id="btn-start" hidden style="flex:1 1 100%">Carica</button>
     <button type="button" class="btn" id="btn-clear">Clear</button>
@@ -2046,11 +2046,11 @@ body { padding-block: 4px 0; }
     ['tack-l', 'tack-r'].forEach(function (id) { $(id).innerHTML = $(id).textContent + '<small>' + upKn + ' kn</small>'; });
     ['tack-lb', 'tack-rb'].forEach(function (id) { $(id).innerHTML = $(id).textContent + '<small>' + dnKn + ' kn</small>'; });
     var up3 = fase % 2 === 0, hdR = parseInt($(up3 ? 'tack-r' : 'tack-rb').textContent, 10), hdL = parseInt($(up3 ? 'tack-l' : 'tack-lb').textContent, 10);   // prue target dei due lati (le stesse dei riquadri sulla mappa)
-    $('d-trg-dx').textContent = 'DX ' + (isFinite(hdR) ? String(hdR).padStart(3, '0') : '–');
-    $('d-trg-sx').textContent = 'SX ' + (isFinite(hdL) ? String(hdL).padStart(3, '0') : '–');
+    $('d-trg-dx').textContent = 'SX ' + (isFinite(hdR) ? String(hdR).padStart(3, '0') : '–');
+    $('d-trg-sx').textContent = 'DX ' + (isFinite(hdL) ? String(hdL).padStart(3, '0') : '–');
     var vH = sugg ? (pruaMan != null ? pruaMan : (liveHdg != null ? liveHdg : norm360(Math.round(sugg.h) + (pruaOff || 0)))) : liveHdg;   // prua in uso: il pulsante VIRA propone quella dell'altra mura
     viraTo = null;
-    if (vH != null && isFinite(hdR) && isFinite(hdL)) { var onR = ((vH - wz - (up3 ? 0 : 180) + 540) % 360) - 180 > 0; /* in poppa il lato si misura rispetto alla direzione sottovento */ viraTo = onR ? hdL : hdR; $('vira-t').textContent = (onR ? 'SX ' : 'DX ') + String(viraTo).padStart(3, '0') + '°'; }
+    if (vH != null && isFinite(hdR) && isFinite(hdL)) { var onR = ((vH - wz - (up3 ? 0 : 180) + 540) % 360) - 180 > 0; /* in poppa il lato si misura rispetto alla direzione sottovento */ viraTo = onR ? hdL : hdR; $('vira-t').textContent = (onR ? 'DX ' : 'SX ') + String(viraTo).padStart(3, '0') + '°'; }
     else $('vira-t').textContent = '–';
     $('btn-vira').disabled = viraTo == null;
     $('vira-n').textContent = up3 ? 'VIRA' : 'STRAMBA';
@@ -3217,7 +3217,7 @@ setInterval(function(){
  var v=q('btn-vira'),n=q('vira-n'),t=q('vira-t'),sx=q('d-trg-sx'),dx=q('d-trg-dx');if(!v||!sx||!dx)return;
  var nm=(n&&n.textContent||'VIRA').toUpperCase();cap.textContent=nm;
  var tt=(t&&t.textContent||'').toUpperCase();
- sx.classList.toggle('go',/^DX/.test(tt));dx.classList.toggle('go',/^SX/.test(tt));   // rosso = la mura su cui sono ora (l'altra e' la direzione verso cui vira)
+ sx.classList.toggle('go',/^SX/.test(tt));dx.classList.toggle('go',/^DX/.test(tt));   // rosso = la mura su cui sono ora (l'altra e' la direzione verso cui vira)
  h.setAttribute('aria-disabled',v.disabled?'true':'false');
  h.setAttribute('aria-label',nm+(tt&&tt!=='–'?' '+tt:''));
 },250);
@@ -3714,7 +3714,8 @@ function html(){
   function dd(a,b){return ((a-b+540)%360)-180;}
   var curSx=true;if(sx&&dx&&typeof sh.cog==='number')curSx=Math.abs(dd(sh.cog,+sx))<=Math.abs(dd(sh.cog,+dx));else if(sh.star!=null)curSx=!!sh.star;
   var oo=so==='BUONO'?'SCARSO':(so==='SCARSO'?'BUONO':so);
-  function sq(isCur,tg){var v=sok?sgn(isCur?sb:-sb):'\u2013',lb=isCur?so:oo,cl=(isCur?so:oo);return {v:v,s:lb+(tg?' \u00B7 '+tg+'\u00B0':''),c:cl==='BUONO'?'g':(cl==='SCARSO'?'r':'')};}
+  function sq(isCur,tg){var v=sok?sgn(isCur?sb:-sb):'\u2013',lb=isCur?so:oo,cl=(isCur?so:oo);return {v:v,s:'',c:cl==='BUONO'?'g':''};}   // si illumina solo il lato BUONO; niente scritte, solo il valore
+
   var qs=sq(curSx,sx),qd=sq(!curSx,dx);
   var bt=g('val-beat').replace(/\s*mn$/i,'')||'–';
   var regItems=reg.split(' · '),subs=[];   // indicazioni del verdetto come nella base (senza ripetere il regime, che ha la sua casella)
@@ -3723,7 +3724,7 @@ function html(){
   var layLab=(typeof ls==='number'&&isFinite(ls))?'LAYLINE '+sd:'LAYLINE';
   return '<div class="gr">'
    +cell('','WIND',wd,'','btn-wind')+cell('','BUSSOLA',bus,'','mc-toast')+'<div class="h2">'+cell('','KNOT',ws||'–','','btn-wspd')+cell('','BEAT',bt,'MN','btn-beat')+'</div>'
-   +cell('t2','SX '+ph,qs.v,qs.s,'tack-l',qs.c)+cell('t2','GPS KT',gk,'','@spd-v')+cell('t2','DX '+ph,qd.v,qd.s,'tack-r',qd.c)
+   +cell('t2','DX',qs.v,qs.s,'tack-l',qs.c)+cell('t2','GPS KT',gk,'','@spd-v')+cell('t2','SX',qd.v,qd.s,'tack-r',qd.c)
    +cell('','TARGET KN',trg||'–','',poppa?'d-trgp':'d-trgb')+cell('','PRUA',pm?pm[1]+'°':'–','','rp-prua')+cell('','VMG KN',vmg,'','d-vmg')
    +'<div class="w2">'+cell('notit','',main,subs.join(' · '),'verdict')+cell('v','VENTO',reg.split(' · ')[0],reg.split(' · ').slice(1).join(' · '),'btn-regime')+'</div>'
    +'<div class="w2 l">'+cell('lay','STRATEGIA',sv,ss,'btn-regime')+'<div class="h3">'+cell('lay2',layLab,dv,'MIN','t-lay')+cell('cnt','COUNT',cnt,'','eta')+'</div>'+'</div>'
@@ -3768,7 +3769,7 @@ function open(){
   +'#v-pop .h2 .c b{font-size:min(44cqh,30cqw)}'
   +'#v-pop .h2 .c i{font-size:min(17cqh,24cqw)}'
   +'#v-pop .t2 small{font-size:min(18cqh,14cqw)}'
-  +'#v-pop .t2 b{font-size:min(42cqh,22cqw)}'
+  +'#v-pop .t2 b{font-size:min(62cqh,30cqw)}'
   +'#v-pop .t2 i{font-size:min(16cqh,9.5cqw)}'
   +'#v-pop .v b{font-size:min(38cqh,12cqw)}'
   +'#v-pop .lay b{font-size:min(34cqh,8.5cqw)}'
