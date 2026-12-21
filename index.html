@@ -276,8 +276,8 @@ input[type="number"], .mono { font-family: var(--font-data); }
 .tack-b { top: auto; bottom: 6px; }   /* poppa: lati scambiati; il testo ora e' dritto */
 .tack-b.tack-l { left: auto; right: 6px; }
 .tack-b.tack-r { right: auto; left: 6px; }
-.tack-b.tack-l { background: color-mix(in srgb, var(--d-green) 38%, var(--surface)); border-color: color-mix(in srgb, var(--d-green) 70%, var(--surface)); }
-.tack-b.tack-r { background: color-mix(in srgb, #FF1F3A 66%, var(--surface)); border-color: #FF3B50; }
+.tack-b.tack-l { background: color-mix(in srgb, #FF1F3A 66%, var(--surface)); border-color: #FF3B50; }
+.tack-b.tack-r { background: color-mix(in srgb, var(--d-green) 38%, var(--surface)); border-color: color-mix(in srgb, var(--d-green) 70%, var(--surface)); }
 .tack-l { left: 6px; background: color-mix(in srgb, #FF1F3A 66%, var(--surface)); border: 1px solid #FF3B50; }
 .tack-r { right: 6px; background: color-mix(in srgb, var(--d-green) 38%, var(--surface)); border: 1px solid color-mix(in srgb, var(--d-green) 70%, var(--surface)); }
 .plot svg { display: block; width: 100%; height: auto; max-width: 100%; }
@@ -444,7 +444,9 @@ body { padding-block: 4px 0; }
 .vrow { display: flex; gap: 3px; align-items: stretch; margin: 1px 0 0; }
 .vrow .verdict { flex: 1; margin: 0; min-width: 0; }
 .eta { flex: 0 0 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); line-height: 1.1; }
-.verdict .vreg-bad { background: #D50000; color: #fff; border-radius: 3px; padding: 0 4px; }   /* regime stimato diverso da quello scelto */
+.verdict .vreg-bad { background: #D50000; color: #fff; border-radius: 3px; padding: 0 4px; }
+.vrow .verdict, .verdict { font-size: 1.7rem !important; padding: 3px 6px !important; overflow-wrap: anywhere; }
+.verdict .vsub { font-size: .62em !important; white-space: normal; line-height: 1.08; letter-spacing: .02em; }   /* regime stimato diverso da quello scelto */
 .eta small { font-size: .5rem; letter-spacing: .08em; font-weight: 700; opacity: .75; }
 .eta b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .verdict-why { margin: 0 0 2px; }
@@ -559,7 +561,7 @@ body { padding-block: 4px 0; }
     <div class="tack tack-r tack-b" id="tack-rb">20°</div>
   </section>
 
-  <div class="vrow"><div class="verdict" id="verdict" role="status" aria-live="polite">–</div><div class="eta" id="eta" aria-live="off"><small id="eta-l">ETA BOA</small><b id="eta-v">–</b></div></div>
+  <div class="vrow"><div class="verdict" id="verdict" role="status" aria-live="polite">–</div><button type="button" id="btn-voice" aria-pressed="false" aria-label="VOCE: annunci vocali di manovre, layline e boe">V</button><div class="eta" id="eta" aria-live="off"><small id="eta-l">ETA BOA</small><b id="eta-v">–</b></div></div>
   <p class="verdict-why" id="verdict-why"></p>
   <div class="dlg" id="sim-dlg" hidden role="dialog" aria-modal="true" aria-label="Partenza della simulazione">
     <div class="dlgbox">
@@ -1352,7 +1354,7 @@ body { padding-block: 4px 0; }
       var sli = rp.length - 1, sbase = fase % 2 === 1 ? (boa1 ? W(boa1) : { x: SX, y: 317.5 }) : (fase === 2 && gate ? W(gate) : { x: XC, y: YL });
       var spos = sli >= 0 ? { x: rp[sli].x, y: rp[sli].y } : { x: sbase.x, y: sbase.y };
       var ssec = secOf(); if (!isFinite(ssec) || ssec < 1) ssec = 60;
-      var supw = fase % 2 === 0, ssg = 1;
+      var supw = fase % 2 === 0, ssg = supw ? -1 : 1;   // senza tratto reale (partenza, boe): si parte a mure a dritta
       if (sli >= 1) {
         var sh = norm360(Math.atan2(rp[sli].x - rp[sli - 1].x, -(rp[sli].y - rp[sli - 1].y)) * 180 / Math.PI + up), sdv = ((sh - wlay + 540) % 360) - 180;
         ssg = supw ? (sdv > 0 ? 1 : -1) : ((((sh - wlay - 180 + 540) % 360) - 180) > 0 ? 1 : -1);
@@ -1450,6 +1452,8 @@ body { padding-block: 4px 0; }
       var mdest = mkW ? { x: (mkW.x - SX) / k, y: (YL - mkW.y) / k } : null;   // boa di bolina reale (BOA 1)
       var key = [k.toFixed(4), sx0.toFixed(0), sy0.toFixed(0), sdown, gdest.x.toFixed(0), gdest.y.toFixed(0), mdest ? mdest.x.toFixed(0) + ',' + mdest.y.toFixed(0) : '-', layWind, wspd, wind, up, JSON.stringify(zones), JSON.stringify(noBoostZ), firstZone(zonesManual), simMaxB, regimeForce, (wspd != null ? wspd : 10) <= 8, simDyn ? [simDyn.kind, (simDyn.rate || simDyn.amp).toFixed(2), simDyn.per || 0, simToff.toFixed(0)].join(',') : '-'].join('|');
       if (key !== simKey) { simKey = key; var dsg = sdown ? gdest : mdest, r1 = simRun(k, sx0, sy0, 1, 0, sdown, dsg), r2 = simRun(k, sx0, sy0, -1, 0, sdown, dsg), best = (r1 && (!r2 || r1.time <= r2.time)) ? r1 : r2, opp = null;
+        if ((spi < 0 || pts.length <= 1) && r1 && r2) { var rD = sdown ? r2 : r1, rS = sdown ? r1 : r2; best = (rD.time <= rS.time + 5) ? rD : rS; }   // partenza (primo punto) e boe (nessun item reale): a pari tempo (entro 5 s) si parte a mure a dritta, che ha la precedenza
+        window.VMG_simStart = best ? ((sdown ? best === r2 : best === r1) ? 'D' : 'S') : null;
         if (best) {   // opposto: dall'altra parte del campo rispetto alla migliore (lato medio del percorso, lontano dalla boa)
           var oSm = 0, oSn = 0, ex = sdown ? gdest.x : (mdest ? mdest.x : 0), ey = sdown ? gdest.y : (mdest ? mdest.y : (YL0 - 317.5) / k), esp = ey - sy0;
           best.path.forEach(function (q) { var fq = esp ? (q.y - sy0) / esp : 0; if (fq > 0.1 && fq < 0.9) { oSm += q.x - (sx0 + (ex - sx0) * fq); oSn++; } });
@@ -2051,7 +2055,7 @@ body { padding-block: 4px 0; }
     $('d-trg-sx').textContent = lbL + (isFinite(hdL) ? String(hdL).padStart(3, '0') : '–');
     var vH = sugg ? (pruaMan != null ? pruaMan : (liveHdg != null ? liveHdg : norm360(Math.round(sugg.h) + (pruaOff || 0)))) : liveHdg;   // prua in uso: il pulsante VIRA propone quella dell'altra mura
     viraTo = null;
-    if (vH != null && isFinite(hdR) && isFinite(hdL)) { var onR = ((vH - wz - (up3 ? 0 : 180) + 540) % 360) - 180 > 0; /* in poppa il lato si misura rispetto alla direzione sottovento */ viraTo = onR ? hdL : hdR; $('vira-t').setAttribute('data-to', onR ? 'L' : 'R'); $('vira-t').textContent = (onR ? lbL : lbR) + String(viraTo).padStart(3, '0') + '°'; }
+    if ((vH != null || (isFinite(hdR) && isFinite(hdL))) && isFinite(hdR) && isFinite(hdL)) { var onR = vH == null ? !up3 : ((vH - wz - (up3 ? 0 : 180) + 540) % 360) - 180 > 0; /* senza prua si parte a mure a dritta */ /* in poppa il lato si misura rispetto alla direzione sottovento */ viraTo = onR ? hdL : hdR; $('vira-t').setAttribute('data-to', onR ? 'L' : 'R'); $('vira-t').textContent = (onR ? lbL : lbR) + String(viraTo).padStart(3, '0') + '°'; }
     else { $('vira-t').removeAttribute('data-to'); $('vira-t').textContent = '–'; }
     $('btn-vira').disabled = viraTo == null;
     $('vira-n').textContent = up3 ? 'VIRA' : 'STRAMBA';
@@ -2358,12 +2362,13 @@ body { padding-block: 4px 0; }
     var vcondH = vcond.map(function (x) { return misKey && x === regimeAuto ? '<span class="vreg-bad">' + x + '</span>' : x; });
     var nlTxt = '';   // layline piu' vicina in lunghezze, solo se entro 5
     try { window.VMG_laySec = (layKeyUse && isFinite(layKeyUse.sec)) ? layKeyUse.sec : null; window.VMG_stSide = layKeyUse ? (layKeyUse.conv === 'R' ? 'DX' : 'SX') : (meanShift > 0 ? 'DX' : 'SX'); window.VMG_reg = regUse; } catch (e) {}
-    try { window.VMG_nearD = (typeof nearD !== 'undefined') ? nearD : null; if (!poppa && typeof nearD !== 'undefined' && nearD != null && isFinite(nearD) && nearD <= 5 * 7.32) { var nlN = Math.round(nearD / 7.32); nlTxt = nearD < 0 ? 'OLTRE LA LAYLINE' : 'LAYLINE ' + nlN + (nlN === 1 ? ' LUNGHEZZA' : ' LUNGHEZZE'); } } catch (e) { nlTxt = ''; }
+    try { window.VMG_nearD = (typeof nearD !== 'undefined') ? nearD : null; if (!poppa && typeof nearD !== 'undefined' && nearD != null && isFinite(nearD) && nearD <= 5 * 7.32) { var nlN = Math.round(nearD / 7.32); nlTxt = nearD < 0 ? 'OLTRE LA LAYLINE' : ''; } } catch (e) { nlTxt = ''; }
     var sT = simTimes(fase), perHtml = '';   // tempi dalla scia fucsia: quanto continuare e quanto manca alla boa
     if (vTxt === 'CONTINUA' && sT.per != null) perHtml = '<span id="vper">PER ' + mmss(sT.per) + '</span>';
-    if (sT.boa != null) distBox = (poppa ? 'CANCELLO' : (fase % 2 === 0 ? 'BOA 1' : 'BOA')) + ' \u00B7 ' + mmss(sT.boa);
+    distBox = '';   // distanze e tempi alla boa sono nella dashboard (casella BOA/CANCELLO)
     var vl2 = [perHtml, nlTxt].concat(vcondH).filter(function (x) { return x; }).join(' · ');   // una riga sola: tempo, condizioni e regime stimato
     $('verdict').innerHTML = vTxt + (vl2 ? '<span class="vsub vcond">' + vl2 + '</span>' : '') + (distBox ? '<span class="vsub vdist" id="vboa" data-l="' + (poppa ? 'CANCELLO' : (fase % 2 === 0 ? 'BOA 1' : 'BOA')) + '" data-t="' + (sT.boa != null ? '1' : '') + '">' + distBox + '</span>' : '');
+    window.VMG_eta = (etaSec != null && isFinite(etaSec) && etaSec > 0) ? etaSec : null;
     $('eta-l').textContent = poppa ? 'ETA CANCELLO' : 'ETA BOA';
     $('eta-v').textContent = etaSec != null && isFinite(etaSec) && etaSec > 0 ? Math.floor(Math.round(etaSec) / 60) + ':' + ('0' + (Math.round(etaSec) % 60)).slice(-2) : '–';
     $('verdict').setAttribute('data-v', (fl.length || pinkV !== null) ? (vTxt === 'VIRA' || vTxt === 'STRAMBA' ? 'vira' : 'continua') : '');
@@ -3720,7 +3725,7 @@ function html(){
   var sx=num(g('d-trg-sx')),dx=num(g('d-trg-dx'));
 function tgtCell(){
   var T=null;try{T=window.VMG_simTimes?window.VMG_simTimes():null;}catch(e){}
-  var tt=(T&&typeof T.boa==='number'&&isFinite(T.boa))?(Math.floor(T.boa/60)+':'+('0'+Math.round(T.boa%60)).slice(-2)):'\u2013';
+  var bs=(T&&typeof T.boa==='number'&&isFinite(T.boa))?T.boa:((typeof window.VMG_eta==='number'&&window.VMG_eta>0)?window.VMG_eta:null),tt=bs!=null?(Math.floor(bs/60)+':'+('0'+Math.round(bs%60)).slice(-2)):'\u2013';
   if(!poppa)return cell('','BOA',tt,'','d-vmg');
   var w=parseFloat(num(wd)),dr=isFinite(w)?String((Math.round(w)+180)%360).padStart(3,'0')+'\u00B0':'\u2013';
   return cell('','CANCELLO '+dr,tt,'','d-vmg');
@@ -3759,7 +3764,7 @@ function tgtCell(){
    +cell('','WIND',wd,'','btn-wind')+cell('','BUSSOLA',bus,'','mc-toast')+'<div class="h2">'+cell('','KNOT',ws||'–','','btn-wspd')+cell('','BEAT',bt,'MN','btn-beat')+'</div>'
    +cell('t2',poppa?'SX':'DX',qs.v,qs.s,'tack-l',qs.c)+cell('t2','GPS KT',gk,'','@spd-v')+cell('t2',poppa?'DX':'SX',qd.v,qd.s,'tack-r',qd.c)
    +tgtCell()+cell('','VMG KN',vmg,'','d-vmg')+pr3(pm?pm[1]+'°':'–')
-   +'<div class="w2">'+cell('notit','',main,subs.join(' · '),'verdict')+btnCell()+'</div>'
+   +'<div class="w2">'+cell('notit','',main,subs.join(' · '),'verdict').replace(/<\/div>$/,'<button type="button" class="vq" data-act="btn-voice">V</button></div>')+btnCell()+'</div>'
    +'<div class="w2 l">'+cell('lay','STRATEGIA',sv,ss,'btn-regime')+'<div class="h3">'+cell('lay2',layLab,dv,'MIN','t-lay')+cell('cnt','COUNT',cnt,'','eta')+'</div>'+'</div>'
    +'</div>';
 }
@@ -3780,7 +3785,8 @@ function paintBt(){
     e.style.background=bg;e.style.color=fg;e.style.borderColor=bd;e.style.boxShadow=(k.boxShadow&&k.boxShadow!=='none')?k.boxShadow:'';e.style.opacity=(el.disabled?'.45':(el.getAttribute('aria-disabled')==='true'?'.5':'1'));
     var sp=e.querySelectorAll('span,em');for(var j=0;j<sp.length;j++)sp[j].style.color=fg;}
 }
-function fill(){if(!ov)return;ov.querySelector('.body').innerHTML=html();paint();paintBt();}
+function paintVq(){var o=document.getElementById('btn-voice'),q=ov&&ov.querySelector('.vq');if(!o||!q)return;var k=getComputedStyle(o);q.style.background=k.backgroundColor;q.style.color=k.color;q.style.borderColor=k.borderTopColor;q.style.opacity=o.disabled?'.4':'1';}
+function fill(){if(!ov)return;ov.querySelector('.body').innerHTML=html();paint();paintBt();paintVq();}
 function noscroll(e){if(ov&&!ov.contains(e.target))e.preventDefault();}
 function close(){if(ov){ov.remove();ov=null;document.documentElement.style.overflow=prevOv[0];document.body.style.overflow=prevOv[1];document.body.style.paddingBottom=prevOv[2];document.removeEventListener('touchmove',noscroll,{passive:false});try{var wq=document.querySelector('.wrap[data-vpop]');if(wq){wq.style.transform='';wq.style.transformOrigin='';wq.removeAttribute('data-vpop');}window.scrollTo(0,prevY);}catch(e){}}clearInterval(iv);iv=null;}
 function open(){
@@ -3826,7 +3832,8 @@ function open(){
   +'#v-pop .pr3 .ar{font-size:min(28cqh,10cqw);line-height:1;-webkit-text-stroke:.4px rgba(0,0,0,.45)}'
   +'#v-pop .pb.vr{gap:1px;padding:1px;margin:0;align-items:stretch;justify-content:center}#v-pop .pb.vr b{display:block;border-radius:5px;padding:0;font:800 min(14.5cqh,6.9cqw) system-ui,sans-serif;line-height:1.12;text-transform:uppercase;color:inherit;background:transparent}#v-pop .pb.vr b.go{background:#E8192C;color:#fff}'
   +'#v-pop .pb span{font:800 min(24cqh,11cqw) system-ui,sans-serif}#v-pop .pb em{font:700 min(14cqh,7cqw) system-ui,sans-serif;font-style:normal;margin-top:1px}'
-  +'#v-pop .notit b{font-size:min(36cqh,10cqw)}'
+  +'#v-pop .notit{position:relative}#v-pop .vq{position:absolute;right:3px;top:3px;width:min(34cqh,12cqw);height:min(34cqh,12cqw);min-width:30px;min-height:30px;box-sizing:border-box;border:2px solid;border-radius:7px;font:800 min(22cqh,8cqw)/1 system-ui,sans-serif;padding:0;display:flex;align-items:center;justify-content:center;touch-action:manipulation}'
+  +'#v-pop .notit b{font-size:min(36cqh,10cqw)}#v-pop .notit small,#v-pop .notit i{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;font-size:min(22cqh,7.2cqw)!important;line-height:1.08!important;text-align:center}'
   +'#v-pop .cnt b{font-size:min(44cqh,30cqw)}'
   +'}';
   document.head.appendChild(st);
@@ -3861,4 +3868,64 @@ document.getElementById('bk-file').onchange=function(e){var f=e.target.files[0];
 <script>
 /* app offline: registra il file di servizio (solo con indirizzo sicuro https o localhost) */
 try{if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}}catch(e){}
+</script>
+<style>
+#btn-voice{flex:0 0 38px;align-self:center;width:38px;height:38px;box-sizing:border-box;border:2px solid var(--line);border-radius:9px;background:var(--surface);color:var(--muted);font:800 1.15rem/1 system-ui,sans-serif;padding:0;margin:0 3px 0 0;display:flex;align-items:center;justify-content:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
+#btn-voice[aria-pressed="true"]{background:#39FF14;border-color:#00C800;color:#000}
+#btn-voice[data-speak="1"]{background:#FFEE00;border-color:#E6C800;color:#000}
+#btn-voice:disabled{opacity:.4}
+</style>
+<script>
+/* VOCE (it-IT, sintesi del telefono, anche offline): manovre, layline, boe. Solo annunci, nessun calcolo. */
+(function(){
+var btn=document.getElementById('btn-voice');if(!btn)return;
+var SS=null;try{SS=window.speechSynthesis||null;}catch(e){}
+if(!SS||typeof SpeechSynthesisUtterance==='undefined'){btn.disabled=true;return;}
+var on=false;try{on=localStorage.getItem('vmg-voice')==='1';}catch(e){}
+var voice=null,last={};
+function pick(){try{var vs=SS.getVoices()||[],best=null;for(var i=0;i<vs.length;i++){var v=vs[i];if(/^it/i.test(v.lang)){if(!best||(v.localService&&!best.localService))best=v;}}voice=best;}catch(e){}}
+pick();try{SS.addEventListener('voiceschanged',pick);}catch(e){}
+function paint(){btn.setAttribute('aria-pressed',on?'true':'false');}
+function say(t,key,gap){
+  if(!on)return;var n=Date.now();if(key&&gap&&last[key]&&n-last[key]<gap)return;if(key)last[key]=n;
+  try{SS.cancel();var u=new SpeechSynthesisUtterance(t);u.lang='it-IT';if(voice)u.voice=voice;u.rate=1.05;u.volume=1;
+    u.onstart=function(){btn.setAttribute('data-speak','1');};u.onend=u.onerror=function(){btn.removeAttribute('data-speak');};SS.speak(u);}catch(e){}
+}
+window.VMG_say=say;
+btn.addEventListener('click',function(){on=!on;try{localStorage.setItem('vmg-voice',on?'1':'0');}catch(e){}paint();
+  if(on){pick();say('Voce attiva');}else{try{SS.cancel();}catch(e){}btn.removeAttribute('data-speak');}});
+paint();
+function words(sec){sec=Math.round(sec);if(sec>=90)return Math.round(sec/60)+' minuti';return sec+' secondi';}
+var pv=null,vN=0,saidTra=false,said={},pFase=null,pAuto='';
+function tick(){
+  if(!on)return;
+  try{
+    var vd=document.getElementById('verdict');
+    if(vd){
+      var dv=vd.getAttribute('data-v')||'',tx=((vd.firstChild&&vd.firstChild.nodeType===3?vd.firstChild.textContent:vd.textContent)||'').trim();
+      if(dv==='vira'){
+        var word=/STRAMBA/i.test(tx)?'Strambata':'Vira',sub=vd.querySelector('.vsub'),st=sub?sub.textContent:'',m=/TRA\s*(\d+):(\d+)/.exec(st);
+        if(pv!=='vira'){vN=0;last.vi=0;}
+        if(m){var sec=(+m[1])*60+(+m[2]);if(!saidTra){saidTra=true;say(word+' tra '+words(sec),'vt',3000);}}
+        else{var n=Date.now();if(vN<3&&(!last.vi||n-last.vi>10000)){last.vi=n;vN++;say(word+' adesso','vi',0);}}
+      }else{saidTra=false;vN=0;}
+      pv=dv;
+    }
+    var st0=window.VMG_st||{},fase=st0.fase;
+    if(typeof fase==='number'){
+      if(pFase!==null&&fase>pFase){if(fase===1)say('Boa uno','boa',0);else if(fase===2)say('Cancello','boa',0);}
+      pFase=fase;
+      var ls=window.VMG_laySec,sd=window.VMG_stSide;
+      if(fase%2===0&&typeof ls==='number'&&isFinite(ls)&&ls>0){
+        if(ls>90)said={};
+        else{var TH=[10,30,60];for(var i=0;i<TH.length;i++){var th=TH[i];if(ls<=th){if(!said[th]){for(var j=i;j<TH.length;j++)said[TH[j]]=1;say('Layline a '+(sd==='SX'?'sinistra':'dritta')+' tra '+words(ls),'lay',0);}break;}}}
+      }else if(fase%2===0)said={};
+      var ba=document.getElementById('btn-auto'),as=ba?(ba.getAttribute('data-st')||''):'';
+      if(as==='cand'&&pAuto!=='cand')say(fase%2===0?'Boa trovata':'Cancello trovato','cand',4000);
+      pAuto=as;
+    }
+  }catch(e){}
+}
+setInterval(tick,500);
+})();
 </script>
