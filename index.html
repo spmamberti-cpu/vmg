@@ -273,12 +273,12 @@ input[type="number"], .mono { font-family: var(--font-data); }
 .tack small { display: block; font-size: 0.5em; font-weight: 600; margin-top: 3px; letter-spacing: 0.02em; }
 .tack { flex-direction: column; position: absolute; top: 6px; width: 3.4rem; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 6px; font-family: var(--font-data); font-weight: 500; font-size: 1.5rem; line-height: 1; color: var(--fg); font-variant-numeric: tabular-nums; }
 .tack[data-active] { outline: 2px solid var(--fg); outline-offset: 1px; }
-.tack-b { top: auto; bottom: 6px; transform: rotate(180deg); }   /* poppa: lati scambiati e testo capovolto, letto guardando verso poppa */
+.tack-b { top: auto; bottom: 6px; }   /* poppa: lati scambiati; il testo ora e' dritto */
 .tack-b.tack-l { left: auto; right: 6px; }
 .tack-b.tack-r { right: auto; left: 6px; }
 .tack-b.tack-l { background: color-mix(in srgb, var(--d-green) 38%, var(--surface)); border-color: color-mix(in srgb, var(--d-green) 70%, var(--surface)); }
-.tack-b.tack-r { background: color-mix(in srgb, var(--d-orange) 38%, var(--surface)); border-color: color-mix(in srgb, var(--d-orange) 70%, var(--surface)); }
-.tack-l { left: 6px; background: color-mix(in srgb, var(--d-orange) 38%, var(--surface)); border: 1px solid color-mix(in srgb, var(--d-orange) 70%, var(--surface)); }
+.tack-b.tack-r { background: color-mix(in srgb, #FF1F3A 66%, var(--surface)); border-color: #FF3B50; }
+.tack-l { left: 6px; background: color-mix(in srgb, #FF1F3A 66%, var(--surface)); border: 1px solid #FF3B50; }
 .tack-r { right: 6px; background: color-mix(in srgb, var(--d-green) 38%, var(--surface)); border: 1px solid color-mix(in srgb, var(--d-green) 70%, var(--surface)); }
 .plot svg { display: block; width: 100%; height: auto; max-width: 100%; }
 .legend { list-style: none; margin: -6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.8rem; color: var(--muted); }
@@ -2046,12 +2046,13 @@ body { padding-block: 4px 0; }
     ['tack-l', 'tack-r'].forEach(function (id) { $(id).innerHTML = $(id).textContent + '<small>' + upKn + ' kn</small>'; });
     ['tack-lb', 'tack-rb'].forEach(function (id) { $(id).innerHTML = $(id).textContent + '<small>' + dnKn + ' kn</small>'; });
     var up3 = fase % 2 === 0, hdR = parseInt($(up3 ? 'tack-r' : 'tack-rb').textContent, 10), hdL = parseInt($(up3 ? 'tack-l' : 'tack-lb').textContent, 10);   // prue target dei due lati (le stesse dei riquadri sulla mappa)
-    $('d-trg-dx').textContent = 'SX ' + (isFinite(hdR) ? String(hdR).padStart(3, '0') : '–');
-    $('d-trg-sx').textContent = 'DX ' + (isFinite(hdL) ? String(hdL).padStart(3, '0') : '–');
+    var lbL = up3 ? 'DX ' : 'SX ', lbR = up3 ? 'SX ' : 'DX ';   // bolina: prua a sinistra del vento = mure a dritta; in poppa e' il contrario
+    $('d-trg-dx').textContent = lbR + (isFinite(hdR) ? String(hdR).padStart(3, '0') : '–');
+    $('d-trg-sx').textContent = lbL + (isFinite(hdL) ? String(hdL).padStart(3, '0') : '–');
     var vH = sugg ? (pruaMan != null ? pruaMan : (liveHdg != null ? liveHdg : norm360(Math.round(sugg.h) + (pruaOff || 0)))) : liveHdg;   // prua in uso: il pulsante VIRA propone quella dell'altra mura
     viraTo = null;
-    if (vH != null && isFinite(hdR) && isFinite(hdL)) { var onR = ((vH - wz - (up3 ? 0 : 180) + 540) % 360) - 180 > 0; /* in poppa il lato si misura rispetto alla direzione sottovento */ viraTo = onR ? hdL : hdR; $('vira-t').textContent = (onR ? 'DX ' : 'SX ') + String(viraTo).padStart(3, '0') + '°'; }
-    else $('vira-t').textContent = '–';
+    if (vH != null && isFinite(hdR) && isFinite(hdL)) { var onR = ((vH - wz - (up3 ? 0 : 180) + 540) % 360) - 180 > 0; /* in poppa il lato si misura rispetto alla direzione sottovento */ viraTo = onR ? hdL : hdR; $('vira-t').setAttribute('data-to', onR ? 'L' : 'R'); $('vira-t').textContent = (onR ? lbL : lbR) + String(viraTo).padStart(3, '0') + '°'; }
+    else { $('vira-t').removeAttribute('data-to'); $('vira-t').textContent = '–'; }
     $('btn-vira').disabled = viraTo == null;
     $('vira-n').textContent = up3 ? 'VIRA' : 'STRAMBA';
     $('s-up').textContent = wEff != null ? fmtKn(lerpTab(UPS, wEff)) : '–';
@@ -2387,9 +2388,11 @@ body { padding-block: 4px 0; }
     (function () {
       var pd3 = function (v) { return String(norm360(Math.round(v))).padStart(3, '0') + '°'; };
       var html = '<small class="vb ar"><span style="color:#FFD400;-webkit-text-stroke:0.4px #6b5a00">▲</span> ' + pd3(meanW) + '</small>';
+      window.VMG_wl = { mean: norm360(Math.round(meanW)), last: null, side: 0 };   // per la dashboard: freccia gialla (media) e freccia verde/rossa (ultimo tratto)
       if (hrp2.length > 1 && (windStored != null || est != null)) {
         var lw2 = wtr != null ? wtr : wind;
         var lsd = ((lw2 - wind + 540) % 360) - 180;
+        window.VMG_wl.last = norm360(Math.round(lw2)); window.VMG_wl.side = lsd;
         html += '<small class="vb ar"><span style="color:' + (lsd > 0 ? 'var(--d-green)' : (lsd < 0 ? 'var(--d-red)' : 'var(--muted, #888)')) + '">▲</span> ' + pd3(lw2) + '</small>';
       }
       ['tack-l', 'tack-r'].forEach(function (id) { $(id).insertAdjacentHTML('beforeend', html); });
@@ -2875,6 +2878,7 @@ body { padding-block: 4px 0; }
     if (!window.VMG_STANDALONE || !navigator.geolocation) return;
     var bg = $('btn-gps'), tm = null, cnt = 0, lock = null, busy = false;
     bg.hidden = false;
+    window.VMG_secs = function(){return secs();};
     function secs() { var v = secOf(); return isFinite(v) ? Math.min(3600, Math.max(10, v)) : 60; }   // intervallo = campo TIME (minimo 10 s)
     function holdEnd() { window.VMG_holdEnd = 0; window.VMG_holdT = null; if (bg.getAttribute('aria-pressed') === 'true') { tick(); arm(); } }
     function holdStart() { var h = window.VMG_holdMs ? window.VMG_holdMs() : 0; clearTimeout(window.VMG_holdT); if (h > 0) { window.VMG_next = null; window.VMG_holdEnd = Date.now() + h; window.VMG_holdT = setTimeout(holdEnd, h); } else { window.VMG_holdEnd = 0; arm(); } }
@@ -3217,7 +3221,7 @@ setInterval(function(){
  var v=q('btn-vira'),n=q('vira-n'),t=q('vira-t'),sx=q('d-trg-sx'),dx=q('d-trg-dx');if(!v||!sx||!dx)return;
  var nm=(n&&n.textContent||'VIRA').toUpperCase();cap.textContent=nm;
  var tt=(t&&t.textContent||'').toUpperCase();
- sx.classList.toggle('go',/^SX/.test(tt));dx.classList.toggle('go',/^DX/.test(tt));   // rosso = la mura su cui sono ora (l'altra e' la direzione verso cui vira)
+ var to=t&&t.getAttribute('data-to');sx.classList.toggle('go',to==='R');dx.classList.toggle('go',to==='L');   // rosso = la mura su cui sono ora (l'altra e' la direzione verso cui vira)
  h.setAttribute('aria-disabled',v.disabled?'true':'false');
  h.setAttribute('aria-label',nm+(tt&&tt!=='–'?' '+tt:''));
 },250);
@@ -3686,14 +3690,24 @@ function g(i){var e=document.getElementById(i);return e?e.textContent.replace(/\
 function num(t){var m=/(\d+)/.exec(t||'');return m?m[1]:'';}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
 function cell(cls,lab,val,sub,src,col){return '<div class="c '+cls+'" data-src="'+src+'"'+(col?' data-col="'+col+'"':'')+'>'+(lab?'<small>'+esc(lab)+'</small>':'')+'<b>'+esc(val)+'</b>'+(sub?'<i>'+esc(sub)+'</i>':'')+'</div>';}
+function pr3(pv){   // PRUA divisa in tre, senza titoli: prua, rotazione del vento (freccia verde o rossa), rotazione media (freccia gialla)
+  var wl=window.VMG_wl||{},p3=function(n){return n==null?'\u2013':String(n).padStart(3,'0')+'\u00B0';};
+  var cl=wl.side>0?'#39FF14':(wl.side<0?'#FF1744':'#8FA3AB');
+  return '<div class="c pr3" data-src="rp-prua">'
+   +'<div class="p3"><span class="ar" style="visibility:hidden">\u25B2</span><b>'+pv+'</b></div>'
+   +'<div class="p3"><span class="ar" style="color:'+cl+'">\u25B2</span><b>'+p3(wl.last)+'</b></div>'
+   +'<div class="p3"><span class="ar" style="color:#FFD400">\u25B2</span><b>'+p3(wl.mean)+'</b></div>'
+   +'</div>';
+}
 function btnCell(){   // copie dei pulsanti della base (XP, VIRA, B1, GT) e A solo in visualizzazione; i colori vengono dagli originali
-  var vn=g('vira-n')||'VIRA',vt=g('vira-t')||'';if(vt==='\u2013')vt='';
+  var dxE=document.getElementById('d-trg-dx'),sxE=document.getElementById('d-trg-sx');
+  function tb(e){return '<b class="'+(e&&e.classList.contains('go')?'go':'')+'">'+((e&&e.textContent)||'\u2013')+'</b>';}
   return '<div class="c bt">'
    +'<button type="button" class="pb" data-act="btn-add" data-b="btn-add" style="grid-column:span 2">XP</button>'
-   +'<button type="button" class="pb" data-act="btn-vira" data-b="btn-vira" style="grid-column:span 4"><span>'+vn+'</span>'+(vt?'<em>'+vt+'</em>':'')+'</button>'
-   +'<button type="button" class="pb" data-act="btn-boa" data-b="btn-boa" style="grid-column:span 2">B1</button>'
-   +'<button type="button" class="pb" data-act="btn-gate" data-b="btn-gate" style="grid-column:span 2">GT</button>'
+   +'<button type="button" class="pb vr" data-act="btn-vira" data-b="d-trgh" style="grid-column:span 2">'+tb(dxE)+tb(sxE)+'</button>'
    +'<div class="pb" data-b="btn-auto" style="grid-column:span 2;pointer-events:none">A</div>'
+   +'<button type="button" class="pb" data-act="btn-boa" data-b="btn-boa" style="grid-column:span 3">B1</button>'
+   +'<button type="button" class="pb" data-act="btn-gate" data-b="btn-gate" style="grid-column:span 3">GT</button>'
    +'</div>';
 }
 function html(){
@@ -3703,6 +3717,14 @@ function html(){
   var bus=g('mc-toast')||'---°';
   var kn=g('d-sog-v')||'–',gk=g('spd-v')||'–';
   var sx=num(g('d-trg-sx')),dx=num(g('d-trg-dx'));
+function tgtCell(){
+  var T=null;try{T=window.VMG_simTimes?window.VMG_simTimes():null;}catch(e){}
+  var tt=(T&&typeof T.boa==='number'&&isFinite(T.boa))?(Math.floor(T.boa/60)+':'+('0'+Math.round(T.boa%60)).slice(-2)):'\u2013';
+  if(!poppa)return cell('','BOA',tt,'','d-vmg');
+  var w=parseFloat(num(wd)),dr=isFinite(w)?String((Math.round(w)+180)%360).padStart(3,'0')+'\u00B0':'\u2013';
+  return cell('','CANCELLO '+dr,tt,'','d-vmg');
+}
+
   var trg=poppa?g('d-trgp-v'):g('d-trgb-v');
   var pm=/PRUA\s*(\d+)/.exec(g('rp-prua'));
   var vmg=g('d-vmg-v')||'–';
@@ -3730,12 +3752,12 @@ function html(){
   var bt=g('val-beat').replace(/\s*mn$/i,'')||'–';
   var regItems=reg.split(' · '),subs=[];   // indicazioni del verdetto come nella base (senza ripetere il regime, che ha la sua casella)
   var vs=vd.querySelectorAll('.vsub');for(var qi=0;qi<vs.length;qi++){vs[qi].textContent.split(' · ').forEach(function(t){t=t.replace(/\s+/g,' ').trim();if(t&&regItems.indexOf(t)<0&&subs.indexOf(t)<0)subs.push(t);});}
-  var dl=document.getElementById('btn-dly'),dtx=dl?dl.textContent.replace(/\s+/g,' ').trim():'',cnt=(dtx&&dtx.charAt(0)!=='+')?dtx:(g('cnt-v')||'–');   // countdown che scorre: partenza (se in corso), altrimenti COUNT
+  var dl=document.getElementById('btn-dly'),dtx=dl?dl.textContent.replace(/\s+/g,' ').trim():'',cnt=(dtx&&dtx.charAt(0)!=='+')?dtx:(window.VMG_next?g('cnt-v'):'');if(!cnt||cnt==='–'){var sx=window.VMG_secs?window.VMG_secs():0;cnt=sx?(Math.floor(sx/60)+':'+('0'+(sx%60)).slice(-2)):'–';}   // countdown che scorre: partenza (se in corso), altrimenti COUNT
   var layLab=(typeof ls==='number'&&isFinite(ls))?'LAYLINE '+sd:'LAYLINE';
   return '<div class="gr">'
    +cell('','WIND',wd,'','btn-wind')+cell('','BUSSOLA',bus,'','mc-toast')+'<div class="h2">'+cell('','KNOT',ws||'–','','btn-wspd')+cell('','BEAT',bt,'MN','btn-beat')+'</div>'
-   +cell('t2','DX',qs.v,qs.s,'tack-l',qs.c)+cell('t2','GPS KT',gk,'','@spd-v')+cell('t2','SX',qd.v,qd.s,'tack-r',qd.c)
-   +cell('','TARGET KN',trg||'–','',poppa?'d-trgp':'d-trgb')+cell('','PRUA',pm?pm[1]+'°':'–','','rp-prua')+cell('','VMG KN',vmg,'','d-vmg')
+   +cell('t2',poppa?'SX':'DX',qs.v,qs.s,'tack-l',qs.c)+cell('t2','GPS KT',gk,'','@spd-v')+cell('t2',poppa?'DX':'SX',qd.v,qd.s,'tack-r',qd.c)
+   +tgtCell()+cell('','VMG KN',vmg,'','d-vmg')+pr3(pm?pm[1]+'°':'–')
    +'<div class="w2">'+cell('notit','',main,subs.join(' · '),'verdict')+btnCell()+'</div>'
    +'<div class="w2 l">'+cell('lay','STRATEGIA',sv,ss,'btn-regime')+'<div class="h3">'+cell('lay2',layLab,dv,'MIN','t-lay')+cell('cnt','COUNT',cnt,'','eta')+'</div>'+'</div>'
    +'</div>';
@@ -3754,7 +3776,7 @@ function paintBt(){
   var bs=ov.querySelectorAll('.bt .pb');
   for(var i=0;i<bs.length;i++){var e=bs[i],el=document.getElementById(e.getAttribute('data-b'));if(!el)continue;
     var k=getComputedStyle(el),bg=solid(el),fg=k.color,bd=(parseFloat(k.borderTopWidth)>0&&k.borderTopStyle!=='none')?k.borderTopColor:bg;
-    e.style.background=bg;e.style.color=fg;e.style.borderColor=bd;e.style.opacity=el.disabled?'.45':'1';
+    e.style.background=bg;e.style.color=fg;e.style.borderColor=bd;e.style.boxShadow=(k.boxShadow&&k.boxShadow!=='none')?k.boxShadow:'';e.style.opacity=(el.disabled?'.45':(el.getAttribute('aria-disabled')==='true'?'.5':'1'));
     var sp=e.querySelectorAll('span,em');for(var j=0;j<sp.length;j++)sp[j].style.color=fg;}
 }
 function fill(){if(!ov)return;ov.querySelector('.body').innerHTML=html();paint();paintBt();}
@@ -3797,6 +3819,11 @@ function open(){
   +'#v-pop .lay i{font-size:min(24cqh,7.2cqw)}'
   +'#v-pop .c.bt{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:1fr 1fr;gap:3px;padding:3px;align-items:stretch;justify-items:stretch;background:#0a1216;border-color:#2c4650}'
   +'#v-pop .pb{border:2px solid #888;border-radius:8px;margin:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:800 min(26cqh,15cqw) system-ui,sans-serif;line-height:1;touch-action:manipulation;min-width:0;overflow:hidden}'
+  +'#v-pop .c.pr3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0;gap:0;align-items:stretch}'
+  +'#v-pop .pr3 .p3{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-width:0;border-left:1px solid rgba(160,190,200,.28)}#v-pop .pr3 .p3:first-child{border-left:0}'
+  +'#v-pop .pr3 .p3 b{font-size:min(38cqh,12cqw);line-height:1;font-variant-numeric:tabular-nums}'
+  +'#v-pop .pr3 .ar{font-size:min(28cqh,10cqw);line-height:1;-webkit-text-stroke:.4px rgba(0,0,0,.45)}'
+  +'#v-pop .pb.vr{gap:1px;padding:1px;margin:0;align-items:stretch;justify-content:center}#v-pop .pb.vr b{display:block;border-radius:5px;padding:0;font:800 min(14.5cqh,6.9cqw) system-ui,sans-serif;line-height:1.12;text-transform:uppercase;color:inherit;background:transparent}#v-pop .pb.vr b.go{background:#E8192C;color:#fff}'
   +'#v-pop .pb span{font:800 min(24cqh,11cqw) system-ui,sans-serif}#v-pop .pb em{font:700 min(14cqh,7cqw) system-ui,sans-serif;font-style:normal;margin-top:1px}'
   +'#v-pop .notit b{font-size:min(36cqh,10cqw)}'
   +'#v-pop .cnt b{font-size:min(44cqh,30cqw)}'
