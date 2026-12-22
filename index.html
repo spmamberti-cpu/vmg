@@ -2999,7 +2999,7 @@ body { padding-block: 4px 0; }
     var jobs = allPts.map(function (q) { return db.doc('track/' + q.id).delete(); });
     ['pin', 'verbac', 'zone', 'cestino', 'sim', 'boa1', 'gate', 'fase', 'azsnap', 'azsnapp'].forEach(function (m) { jobs.push(db.doc('meta/' + m).delete()); });
     jobs.push(db.doc('meta/beat').set({ m: 1852 }));   // beat base: 1 mn
-    Promise.all(jobs).then(function () { simOn = true; $('btn-sim').setAttribute('aria-pressed', 'true'); $('btn-sim').classList.add('on'); azSnapM = null; azSnapStr = 'null'; azSnapP = null; azSnapPStr = 'null'; try { localStorage.removeItem('vmg-azsnap'); localStorage.removeItem('vmg-azsnapp'); } catch (e) {} say(''); }, function (e) { say(writeFail(e)); });
+    Promise.all(jobs).then(function () { try { if (window.VMG_autoOn) window.VMG_autoOn(); if (window.VMG_voiceOn) window.VMG_voiceOn(); } catch (e) {} simOn = true; $('btn-sim').setAttribute('aria-pressed', 'true'); $('btn-sim').classList.add('on'); azSnapM = null; azSnapStr = 'null'; azSnapP = null; azSnapPStr = 'null'; try { localStorage.removeItem('vmg-azsnap'); localStorage.removeItem('vmg-azsnapp'); } catch (e) {} say(''); }, function (e) { say(writeFail(e)); });
   });
   $('btn-restore').addEventListener('click', function () {
     if (!canWrite(say) || !trash.length) return;
@@ -3488,7 +3488,7 @@ dis();setInterval(dis,250);
 var tr=document.querySelector('.dock .testrow');if(!tr)return;
 var b=document.createElement('button');b.type='button';b.id='btn-auto';b.setAttribute('aria-label','AUTO: riconosce la boa di bolina dal GPS e fa scattare BOA 1');
 b.innerHTML='A<small></small>';tr.appendChild(b);
-var on=false;try{on=localStorage.getItem('vmg-auto')==='1';}catch(e){}
+var on=true;   // A parte sempre accesa (anche dopo RESTORE)
 var NAME=['↑1','↓1','↑2','↓2','FIN'];
 var T70=70,T130=130,ARM=0.7,CONF=3,STEP=10000,R=6371000;
 var L={state:'off',fase:null,armed:false,anchor:null,conf:0,yr:null,twa:null,n:0,ev:[]};window.VMG_live=L;
@@ -3566,6 +3566,7 @@ b.addEventListener('click',function(){
  else{clearTimeout(offT);}
  upd();
  if(dbl)legend();});
+window.VMG_autoOn=function(){on=true;clearTimeout(offT);upd();};
 /* legenda dei colori di A: doppio tocco */
 var lg=null;
 function legend(){
@@ -3883,7 +3884,7 @@ try{if('serviceWorker' in navigator){window.addEventListener('load',function(){n
 var btn=document.getElementById('btn-voice');if(!btn)return;
 var SS=null;try{SS=window.speechSynthesis||null;}catch(e){}
 if(!SS||typeof SpeechSynthesisUtterance==='undefined'){btn.disabled=true;return;}
-var on=false;try{on=localStorage.getItem('vmg-voice')==='1';}catch(e){}
+var on=true;   // V parte sempre accesa (anche dopo RESTORE)
 var voice=null,last={},q=[],busy=false;
 function pick(){try{var vs=SS.getVoices()||[],best=null;for(var i=0;i<vs.length;i++){var v=vs[i];if(/^it/i.test(v.lang)){if(!best||(v.localService&&!best.localService))best=v;}}voice=best;}catch(e){}}
 pick();try{SS.addEventListener('voiceschanged',pick);}catch(e){}
@@ -3902,6 +3903,9 @@ function say(t,key,gap,urgent){
   if(q.length>3)q.shift();q.push(t);if(!busy)next();
 }
 window.VMG_say=say;
+window.VMG_voiceOn=function(){on=true;paint();};
+/* Chrome fa parlare la pagina solo dopo un tocco: al primo tocco sblocco la voce in silenzio */
+document.addEventListener('pointerdown',function(){try{var u=new SpeechSynthesisUtterance(' ');u.volume=0;SS.speak(u);}catch(e){}},{once:true,capture:true});
 btn.addEventListener('click',function(){on=!on;try{localStorage.setItem('vmg-voice',on?'1':'0');}catch(e){}paint();
   if(on){pick();say('Strategia attiva',null,0,true);}else{q=[];busy=false;try{SS.cancel();}catch(e){}btn.removeAttribute('data-speak');}});
 paint();
