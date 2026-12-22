@@ -2371,6 +2371,7 @@ body { padding-block: 4px 0; }
     window.VMG_eta = (etaSec != null && isFinite(etaSec) && etaSec > 0) ? etaSec : null;
     $('eta-l').textContent = poppa ? 'ETA CANCELLO' : 'ETA BOA';
     $('eta-v').textContent = etaSec != null && isFinite(etaSec) && etaSec > 0 ? Math.floor(Math.round(etaSec) / 60) + ':' + ('0' + (Math.round(etaSec) % 60)).slice(-2) : '–';
+    try { window.VMG_vc = { t: vTxt, s: vSub, vt: vt, ls: poppa ? ((pV && pV.layS != null && pV.layS > 0) ? pV.layS : null) : null }; } catch (e) {}
     $('verdict').setAttribute('data-v', (fl.length || pinkV !== null) ? (vTxt === 'VIRA' || vTxt === 'STRAMBA' ? 'vira' : 'continua') : '');
     $('verdict').setAttribute('data-w', layWarn ? '1' : '0');
     var nowVira = (fl.length > 0 || pinkV !== null) && (vTxt === 'VIRA' || vTxt === 'STRAMBA');   // vibrazione (telefono): appena serve virare e poi ogni 8 s finché resta VIRA
@@ -3876,52 +3877,79 @@ try{if('serviceWorker' in navigator){window.addEventListener('load',function(){n
 #btn-voice:disabled{opacity:.4}
 </style>
 <script>
-/* VOCE (it-IT, sintesi del telefono, anche offline): manovre, layline, boe. Solo annunci, nessun calcolo. */
+/* VOCE (it-IT, sintesi del telefono, anche offline). Frasi: AZIONE + MOTIVO (+ TEMPO). Solo annunci, nessun calcolo.
+   VIRA/STRAMBA STRATEGIA|LAYLINE · CONTINUA STRATEGIA · VIRA|STRAMBA LAYLINE A n MINUTI (da 2 min prima) · BOA|GATE n MINUTI (da 2 min prima) */
 (function(){
 var btn=document.getElementById('btn-voice');if(!btn)return;
 var SS=null;try{SS=window.speechSynthesis||null;}catch(e){}
 if(!SS||typeof SpeechSynthesisUtterance==='undefined'){btn.disabled=true;return;}
 var on=false;try{on=localStorage.getItem('vmg-voice')==='1';}catch(e){}
-var voice=null,last={};
+var voice=null,last={},q=[],busy=false;
 function pick(){try{var vs=SS.getVoices()||[],best=null;for(var i=0;i<vs.length;i++){var v=vs[i];if(/^it/i.test(v.lang)){if(!best||(v.localService&&!best.localService))best=v;}}voice=best;}catch(e){}}
 pick();try{SS.addEventListener('voiceschanged',pick);}catch(e){}
 function paint(){btn.setAttribute('aria-pressed',on?'true':'false');}
-function say(t,key,gap){
+function next(){
+  if(!on||!q.length){busy=false;btn.removeAttribute('data-speak');return;}
+  var t=q.shift();busy=true;
+  try{var u=new SpeechSynthesisUtterance(t);u.lang='it-IT';if(voice)u.voice=voice;u.rate=1.05;u.volume=1;
+    u.onstart=function(){btn.setAttribute('data-speak','1');};
+    u.onend=u.onerror=function(){next();};SS.speak(u);}catch(e){busy=false;}
+}
+/* urgent: interrompe e svuota la coda (manovre); altrimenti si accoda dietro alla frase in corso */
+function say(t,key,gap,urgent){
   if(!on)return;var n=Date.now();if(key&&gap&&last[key]&&n-last[key]<gap)return;if(key)last[key]=n;
-  try{SS.cancel();var u=new SpeechSynthesisUtterance(t);u.lang='it-IT';if(voice)u.voice=voice;u.rate=1.05;u.volume=1;
-    u.onstart=function(){btn.setAttribute('data-speak','1');};u.onend=u.onerror=function(){btn.removeAttribute('data-speak');};SS.speak(u);}catch(e){}
+  if(urgent){q=[t];try{SS.cancel();}catch(e){}busy=false;next();return;}
+  if(q.length>3)q.shift();q.push(t);if(!busy)next();
 }
 window.VMG_say=say;
 btn.addEventListener('click',function(){on=!on;try{localStorage.setItem('vmg-voice',on?'1':'0');}catch(e){}paint();
-  if(on){pick();say('Voce attiva');}else{try{SS.cancel();}catch(e){}btn.removeAttribute('data-speak');}});
+  if(on){pick();say('Strategia attiva',null,0,true);}else{q=[];busy=false;try{SS.cancel();}catch(e){}btn.removeAttribute('data-speak');}});
 paint();
-function words(sec){sec=Math.round(sec);if(sec>=90)return Math.round(sec/60)+' minuti';return sec+' secondi';}
-var pv=null,vN=0,saidTra=false,said={},pFase=null,pAuto='';
+var LAB={120:'2 minuti',60:'1 minuto',30:'30 secondi',10:'10 secondi'};
+function secWords(sec){sec=Math.round(sec);if(sec>=90)return Math.round(sec/60)+' minuti';return sec+' secondi';}
+var pv=null,vN=0,saidTra=false,sLay={},sBoa={},pFase=null,pAuto='',pT='',pSh='';
 function tick(){
   if(!on)return;
   try{
-    var vd=document.getElementById('verdict');
-    if(vd){
-      var dv=vd.getAttribute('data-v')||'',tx=((vd.firstChild&&vd.firstChild.nodeType===3?vd.firstChild.textContent:vd.textContent)||'').trim();
-      if(dv==='vira'){
-        var word=/STRAMBA/i.test(tx)?'Strambata':'Vira',sub=vd.querySelector('.vsub'),st=sub?sub.textContent:'',m=/TRA\s*(\d+):(\d+)/.exec(st);
-        if(pv!=='vira'){vN=0;last.vi=0;}
-        if(m){var sec=(+m[1])*60+(+m[2]);if(!saidTra){saidTra=true;say(word+' tra '+words(sec),'vt',3000);}}
-        else{var n=Date.now();if(vN<3&&(!last.vi||n-last.vi>10000)){last.vi=n;vN++;say(word+' adesso','vi',0);}}
-      }else{saidTra=false;vN=0;}
-      pv=dv;
-    }
-    var st0=window.VMG_st||{},fase=st0.fase;
+    var vc=window.VMG_vc||{},st0=window.VMG_st||{},fase=st0.fase,poppa=(typeof fase==='number')&&fase%2===1;
+    var act=(vc.t==='STRAMBA'||poppa)?'Strambata':'Vira';
+    var isV=(vc.t==='VIRA'||vc.t==='STRAMBA');
+    /* manovra: VIRA/STRAMBA + motivo (+ tempo) ; CONTINUA STRATEGIA */
+    if(isV){
+      var why=vc.s==='LAYLINE'?'layline':'strategia',m=/TRA\s*(\d+)\s*min\s*(?:(\d+)\s*s)?|TRA\s*(\d+)\s*s/i.exec(vc.vt||''),sec=null;
+      if(m){sec=m[3]!=null?+m[3]:((+m[1])*60+(m[2]?+m[2]:0));}
+      else{var m2=/TRA\s*(\d+):(\d+)/.exec(vc.vt||'');if(m2)sec=(+m2[1])*60+(+m2[2]);}
+      if(pT!=='V'){vN=0;saidTra=false;last.vi=0;}
+      if(sec!=null){if(!saidTra){saidTra=true;say(act+' '+why+' tra '+secWords(sec),'vt',0,true);}}
+      else{var n=Date.now();if(vN<3&&(!last.vi||n-last.vi>10000)){last.vi=n;vN++;say(act+' '+why,null,0,true);}}
+      pT='V';
+    }else if(vc.t==='CONTINUA'){
+      if(pT==='V')say('Continua strategia',null,0,true);
+      pT='C';
+    }else pT='';
+    /* salto di vento in navigazione (stessa analisi dei quadrati DX/SX): BUONO o SCARSO, solo al cambio, almeno 30 s tra due avvisi uguali */
+    var sh=window.VMG_shift||{},so=sh.out||'';
+    if(so==='BUONO'||so==='SCARSO'){if(pSh!==so){say(so==='BUONO'?'Salto buono':'Salto scarso','sh'+so,30000);}pSh=so;}
+    else if(so==='STABILE'||so==='ATTENDI')pSh='';
     if(typeof fase==='number'){
-      if(pFase!==null&&fase>pFase){if(fase===1)say('Boa uno','boa',0);else if(fase===2)say('Cancello','boa',0);}
+      if(pFase!==null&&fase!==pFase){sLay={};sBoa={};}
+      if(pFase!==null&&fase>pFase){if(fase===1)say('Boa uno',null,0);else if(fase===2)say('Gate',null,0);}
       pFase=fase;
-      var ls=window.VMG_laySec,sd=window.VMG_stSide;
-      if(fase%2===0&&typeof ls==='number'&&isFinite(ls)&&ls>0){
-        if(ls>90)said={};
-        else{var TH=[10,30,60];for(var i=0;i<TH.length;i++){var th=TH[i];if(ls<=th){if(!said[th]){for(var j=i;j<TH.length;j++)said[TH[j]]=1;say('Layline a '+(sd==='SX'?'sinistra':'dritta')+' tra '+words(ls),'lay',0);}break;}}}
-      }else if(fase%2===0)said={};
+      /* layline: da 2 minuti prima */
+      var ls=(vc.ls!=null)?vc.ls:window.VMG_laySec;
+      if(typeof ls==='number'&&isFinite(ls)&&ls>0&&!isV){
+        if(ls>150)sLay={};
+        else{var TH=[10,30,60,120];for(var i=0;i<TH.length;i++){var th=TH[i];if(ls<=th){if(!sLay[th]){for(var j=i;j<TH.length;j++)sLay[TH[j]]=1;say(act+' layline a '+LAB[th],null,0);}break;}}}
+      }else if(!(typeof ls==='number'&&ls>0))sLay={};
+      /* boa / gate: da 2 minuti prima (scia fucsia, altrimenti stima) */
+      var T=null;try{T=window.VMG_simTimes?window.VMG_simTimes():null;}catch(e){}
+      var tb=(T&&typeof T.boa==='number'&&isFinite(T.boa))?T.boa:((typeof window.VMG_eta==='number'&&window.VMG_eta>0)?window.VMG_eta:null);
+      if(tb!=null&&tb>0){
+        if(tb>150)sBoa={};
+        else{var TB=[60,120];for(var k=0;k<TB.length;k++){var tt=TB[k];if(tb<=tt){if(!sBoa[tt]){for(var l=k;l<TB.length;l++)sBoa[TB[l]]=1;say((poppa?'Gate ':'Boa ')+LAB[tt],null,0);}break;}}}
+      }
       var ba=document.getElementById('btn-auto'),as=ba?(ba.getAttribute('data-st')||''):'';
-      if(as==='cand'&&pAuto!=='cand')say(fase%2===0?'Boa trovata':'Cancello trovato','cand',4000);
+      if(as==='cand'&&pAuto!=='cand')say(fase%2===0?'Boa trovata':'Gate trovato','cand',4000);
       pAuto=as;
     }
   }catch(e){}
