@@ -109,7 +109,7 @@ h2 { font-family: var(--font-display); font-weight: 500; font-size: 1.05rem; mar
 .toprow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .actions-2 { margin-top: 8px; }
-.btn#btn-sim[aria-pressed="true"] { background: #4FC3F7; color: #06324A; border-color: #4FC3F7; }
+.btn#btn-sim[aria-pressed="true"] { background: #39FF14; color: #000; border-color: #00C800; }
 .btn#btn-regime { white-space: normal; text-align: left; line-height: 1.2; }
 .btn#btn-regime[aria-pressed="true"] { background: #F2B705; color: #2A2000; border-color: #F2B705; }
 .btn#btn-zoom[aria-pressed="true"] { background: #C6E000; color: #1B2200; border-color: #C6E000; }
@@ -357,6 +357,7 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
 .svg-sim-ct { fill: var(--fg); font-weight: 700; font-family: system-ui, sans-serif; }
 .svg-sim-a { fill: none; stroke: #E6007E; stroke-width: 0.9; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .svg-sim-b { fill: none; stroke: #C6E000; stroke-width: 0.9; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.svg-sim-b.dis { stroke-width: 2.4; }   /* rosa e regole in disaccordo: la scia gialla limone (altro lato) si vede di piu' */
 .svg-gate { fill: none; stroke: var(--d-orange); stroke-width: 3; vector-effect: non-scaling-stroke; }
 .svg-gate.prov { stroke-dasharray: 4 4; opacity: 0.8; }
 .svg-sim-lbl { fill: #6B747B; font-weight: 600; font-family: system-ui, sans-serif; }
@@ -466,6 +467,7 @@ body { padding-block: 4px 0; }
       <span id="chip-text">In attesa del primo punto</span>
     </div>
       <button type="button" class="btn" id="btn-manual" aria-expanded="false" aria-controls="panel-manual">DATA</button>
+      <button type="button" class="btn" id="btn-map" aria-pressed="false" aria-label="Mappa nautica di riferimento">MAP</button>
       <button type="button" class="btn" id="btn-zoom" aria-pressed="false">ZOOM</button>
     </div>
     <div class="actions g4" id="actions">
@@ -1176,6 +1178,7 @@ body { padding-block: 4px 0; }
   function fmtT(sec) { sec = Math.round(sec); var m = Math.floor(sec / 60); return m ? m + ' min ' + (sec % 60 ? (sec % 60) + ' s' : '') : sec + ' s'; }
   var YL0 = 876.4;
 
+  var bgTrail = [];
   function buildSvg() {
     var th = rad(up), cs = Math.cos(th), sn = Math.sin(th);
     var D = beat || BEAT_DEF;                  // beat iniziale 0,5 mn
@@ -1304,7 +1307,24 @@ body { padding-block: 4px 0; }
 
     var s = '<svg viewBox="' + vx.toFixed(1) + ' ' + vy.toFixed(1) + ' ' + vs.toFixed(1) + ' ' + vs.toFixed(1) + '" role="img" aria-label="Disegno di fondo orientato al vento, con linea di partenza e tracciato">';
     s += '<defs><clipPath id="cut"><rect x="0" y="317.5" width="830" height="700"/></clipPath><clipPath id="pc"><circle cx="' + fc.x.toFixed(1) + '" cy="' + fc.y.toFixed(1) + '" r="' + Rp + '"/></clipPath></defs>';
+    if (mapOn && s0) {   // MAPPA NAUTICA di riferimento (OpenStreetMap + OpenSeaMap): le tessere stanno in un livello persistente sotto il campo, ruotato come il campo
+      s += '<g id="mapslot"></g>';
+      window.VMG_mapCtx = { W: W, s0: s0, k: k, vx: vx, vy: vy, vs: vs, lat0: s0.lat, key: [s0.lat.toFixed(6), s0.lon.toFixed(6), up.toFixed(2), k.toFixed(5), ax.toFixed(1)].join(),
+        inv: function (x, y) { var xr = (x - ax) / k, yr = (YL - y) / k, qx = cs * xr + sn * yr, qy = -sn * xr + cs * yr; return { lat: s0.lat + (qy / R) * 180 / Math.PI, lon: s0.lon + (qx / (R * Math.cos(rad(s0.lat)))) * 180 / Math.PI }; } };
+    } else window.VMG_mapCtx = null;
     s += '<g>' + backdrop(0) + '</g>';
+    if (s0 && bgTrail.length) {   // cerchietti della scia di sfondo, colore della mura: dritta verde acido, sinistra rosso acido
+      var bgR = zm ? 3 * fs : 5, bgC = [], bgP = bgTrail.map(function (q) { return W(q); }), bgW = norm360(wind);
+      for (var bi = 0; bi < bgTrail.length; bi++) {
+        var bq = bi > 0 ? bi : 1, bc = null;
+        if (bgTrail.length > 1) {
+          var bd = rel(bgTrail[bq], bgTrail[bq - 1]);
+          if (Math.hypot(bd.x, bd.y) >= 3) { var bh = norm360(Math.atan2(bd.x, bd.y) * 180 / Math.PI), bu = ((bh - bgW + 540) % 360) - 180; bc = bu > 0 ? '#FF1744' : '#39FF14'; }
+        }
+        bgC.push(bc || (bi > 0 ? bgC[bi - 1] : null) || '#9AA0A6');
+      }
+      bgP.forEach(function (bp, bi2) { s += '<circle cx="' + bp.x.toFixed(1) + '" cy="' + bp.y.toFixed(1) + '" r="' + bgR.toFixed(1) + '" fill="' + bgC[bi2] + '" fill-opacity=".85" stroke="#000" stroke-opacity=".5" stroke-width=".6"/>'; });
+    }
 
     // lay line di bolina dalla boa: mura a sinistra (rossa) e mura a dritta (verde)
     var mkW = boa1 && s0 ? W(boa1) : null;   // boa di bolina reale (dopo BOA 1): layline di bolina e simulazione partono da qui
@@ -1450,14 +1470,15 @@ body { padding-block: 4px 0; }
       }
       var sx0 = (sp.x - SX) / k, sy0 = (YL - sp.y) / k;
       var mdest = mkW ? { x: (mkW.x - SX) / k, y: (YL - mkW.y) / k } : null;   // boa di bolina reale (BOA 1)
-      var key = [k.toFixed(4), sx0.toFixed(0), sy0.toFixed(0), sdown, gdest.x.toFixed(0), gdest.y.toFixed(0), mdest ? mdest.x.toFixed(0) + ',' + mdest.y.toFixed(0) : '-', layWind, wspd, wind, up, JSON.stringify(zones), JSON.stringify(noBoostZ), firstZone(zonesManual), simMaxB, regimeForce, (wspd != null ? wspd : 10) <= 8, simDyn ? [simDyn.kind, (simDyn.rate || simDyn.amp).toFixed(2), simDyn.per || 0, simToff.toFixed(0)].join(',') : '-'].join('|');
+      var key = [k.toFixed(4), sx0.toFixed(0), sy0.toFixed(0), sdown, gdest.x.toFixed(0), gdest.y.toFixed(0), mdest ? mdest.x.toFixed(0) + ',' + mdest.y.toFixed(0) : '-', layWind, wspd, wind, up, JSON.stringify(zones), JSON.stringify(noBoostZ), firstZone(zonesManual), simMaxB, window.VMG_regSgn || 0, regimeForce, (wspd != null ? wspd : 10) <= 8, simDyn ? [simDyn.kind, (simDyn.rate || simDyn.amp).toFixed(2), simDyn.per || 0, simToff.toFixed(0)].join(',') : '-'].join('|');
       if (key !== simKey) { simKey = key; var dsg = sdown ? gdest : mdest, r1 = simRun(k, sx0, sy0, 1, 0, sdown, dsg), r2 = simRun(k, sx0, sy0, -1, 0, sdown, dsg), best = (r1 && (!r2 || r1.time <= r2.time)) ? r1 : r2, opp = null;
+        window.VMG_simGap = (r1 && r2) ? Math.abs(r1.time - r2.time) : 999;   // secondi di differenza tra partire a dritta o a sinistra: sotto la soglia la scelta della simulazione e' casuale
         if ((spi < 0 || pts.length <= 1) && r1 && r2) { var rD = sdown ? r2 : r1, rS = sdown ? r1 : r2; best = (rD.time <= rS.time + 5) ? rD : rS; }   // partenza (primo punto) e boe (nessun item reale): a pari tempo (entro 5 s) si parte a mure a dritta, che ha la precedenza
         window.VMG_simStart = best ? ((sdown ? best === r2 : best === r1) ? 'D' : 'S') : null;
         if (best) {   // opposto: dall'altra parte del campo rispetto alla migliore (lato medio del percorso, lontano dalla boa)
           var oSm = 0, oSn = 0, ex = sdown ? gdest.x : (mdest ? mdest.x : 0), ey = sdown ? gdest.y : (mdest ? mdest.y : (YL0 - 317.5) / k), esp = ey - sy0;
           best.path.forEach(function (q) { var fq = esp ? (q.y - sy0) / esp : 0; if (fq > 0.1 && fq < 0.9) { oSm += q.x - (sx0 + (ex - sx0) * fq); oSn++; } });
-          var side = oSn && Math.abs(oSm / oSn) > 3 ? (oSm > 0 ? 1 : -1) : 1, osg = -side;
+          var side = oSn && Math.abs(oSm / oSn) > 3 ? (oSm > 0 ? 1 : -1) : 1, osg = window.VMG_regSgn || -side;   // giallo limone: di norma l'altro lato del campo; se rosa e regole sono in disaccordo, esattamente il lato scelto dalle regole (+1 destra, -1 sinistra)
           var o1 = simRun(k, sx0, sy0, 1, osg, sdown, dsg), o2 = simRun(k, sx0, sy0, -1, osg, sdown, dsg);
           opp = (o1 && (!o2 || o1.time <= o2.time)) ? o1 : o2;
           if (!opp) opp = best === r1 ? r2 : r1;   // vicino alla boa il lato opposto non è raggiungibile: si ripiega sull'altra mura di partenza
@@ -1642,7 +1663,7 @@ body { padding-block: 4px 0; }
       }
       if (B && delayMin != null) {
         var pe = B.path[B.path.length - 1];
-        s += '<text class="svg-sim-lbl" font-size="' + f(19) + '" text-anchor="end" x="' + (SX + pe.x * k - 22 * fs).toFixed(1) + '" y="' + (YL - pe.y * k + (sdown ? 34 : -10) * fs).toFixed(1) + '">+' + delayMin.toFixed(1).replace('.', ',') + ' min</text>';
+        s += '<text class="svg-sim-lbl" font-size="' + f(19) + '" text-anchor="end" x="' + (SX + pe.x * k - 22 * fs).toFixed(1) + '" y="' + (YL - pe.y * k + (sdown ? 34 : -10) * fs).toFixed(1) + '">+' + Math.max(0, delayMin).toFixed(1).replace('.', ',') + ' min</text>';
       }
       simTxt = (A || B) ? '' : 'Da questo punto la boa non è raggiungibile: scegli un\'altra partenza (tocca SIMULA due volte).';
       simMax = 0;
@@ -1921,6 +1942,15 @@ body { padding-block: 4px 0; }
   }
 
   window.VMG_render = function () { render(); };
+  // scia di sfondo: un campione GPS ogni 5 s, solo grafica (non entra in nessun calcolo)
+  window.VMG_bgFix = function (lat, lon, t) {
+    if (!isFinite(lat) || !isFinite(lon)) return;
+    if (bgTrail.length && t - bgTrail[bgTrail.length - 1].t < 5000) return;
+    bgTrail.push({ lat: lat, lon: lon, t: t });
+    if (bgTrail.length > 1440) bgTrail.shift();
+    try { render(); } catch (e) {}
+  };
+  window.VMG_bgReset = function () { bgTrail = []; };
   function render() {
     recompute();
     applyPolar();
@@ -1935,6 +1965,7 @@ body { padding-block: 4px 0; }
       } catch (e) {} finally { pts = rc_pts; fase = rc_fase; azRecon = false; }
     });
     $('plot').innerHTML = buildSvg();
+    mapApply();
     (function () {   // pulsanti BOA 1 e CANCELLO: verde = coordinate memorizzate (gradi bussola dal centro linea)
       var s1 = startPoint(), mk = function (id, vid, m, empty) {
         var b = $(id), v = $(vid);
@@ -2108,6 +2139,7 @@ body { padding-block: 4px 0; }
     var fmtT = function (sec) { sec = Math.max(0, Math.round(sec)); return sec >= 60 ? Math.floor(sec / 60) + ' min' + (sec % 60 ? ' ' + (sec % 60) + ' s' : '') : sec + ' s'; };
     var clk = function (sec) { var d = new Date(baseT + sec * 1000), p2 = function (v) { return String(v).padStart(2, '0'); }; return p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()); };
     // CONTINUA / VIRA: geometria rispetto alla boa di bolina e alle sue lay line
+    var layBothTmp = null;
     var adv = '–', tLato = '–', tVmg = '–', tLay = '–', fVmg = null, fLay = null, forceLay = false, layTackSec = null, layConvSec = null, arrSec = null, etaSec = null, distBox = '', layVLat = null;
     if (rp.length > 1 && Math.abs(meanShift) >= 3) tLato = meanShift > 0 ? 'DESTRO · mura a dritta' : 'SINISTRO · mura a sinistra';
     if (gm.comm && gm.pin && li > 0) {
@@ -2156,6 +2188,7 @@ body { padding-block: 4px 0; }
         var conv = (wantC !== near && (wantC === 'L' ? gapL : gapR) > 1.6 * nearD) ? near : wantC;
         var cur = dl2 < 0 ? 'L' : 'R';
         layKey = { conv: conv, sec: Math.max(0, Math.min(gap, gap - margin) / vLat) };
+        layBothTmp = { L: gapL / vLat, R: gapR / vLat };   // tempo a ciascuna layline (dashboard: doppio tocco sulla casella LAYLINE)
         if (conv !== cur) layConvSec = Math.max(0, (conv === 'L' ? gapL : gapR) / vLat);
         var lname = conv === 'L' ? 'SINISTRA' : 'DESTRA';
         if (conv !== cur) { tLay = (good === false ? 'VIRA ORA · bordo scarso verso layline ' + lname + ' (tra ' + tmx(conv === 'L' ? gapL : gapR) + ') · poi vira sul buono' : 'CONTINUA SUL BUONO · poi un bordo scarso corto verso layline ' + lname + ' (tra ' + tmx(conv === 'L' ? gapL : gapR) + ') · poi vira sul buono'); fLay = good === false || gap <= margin; }
@@ -2323,9 +2356,16 @@ body { padding-block: 4px 0; }
     var fl = [fLatoE, fVmg, fLay].filter(function (x) { return x !== null; });
     var nv = fl.filter(function (x) { return x; }).length;
     var needV = Math.min(fl.length, 2);   // VIRA con almeno 2 condizioni su 3, in ogni regime
+    if (poppa && fl.length === 1 && fLatoE === null && fLay === null) needV = 2;   // poppa: la sola VMG bassa non basta per strambare
     var vTxt = fl.length ? (nv >= needV || (forceLay && !poppa) ? 'VIRA' : 'CONTINUA') : '–', vSub = '';
     var pinkV = null;   // tattica rosa: il primo bordo della simulazione migliore e' su un'altra mura rispetto a quella attuale = VIRA
-    try { if (!poppa && simOn && simCache && simCache.A && typeof dl2 !== 'undefined') { var pkB = simBoards(simCache.A); if (pkB && pkB.length) pinkV = ((pkB[0].T > 0) !== (dl2 < 0)); } } catch (e) { pinkV = null; }
+    try {
+      if (!poppa && simOn && simCache && simCache.A && typeof dl2 !== 'undefined') { var pkB = simBoards(simCache.A); if (pkB && pkB.length) pinkV = ((pkB[0].T > 0) !== (dl2 < 0)); }
+      // POPPA: la simulazione di poppa non conosce la rotazione del vento (angoli fissi sulle layline di poppa): vale solo per la PRESSIONE (zone azzurre),
+      // se non e' in parita' (>= 8 s tra le due mure di partenza), non e' progressivo/oscillante (li' comanda la rotazione) e non si e' al cancello.
+      // In poppa T>0 = prua vento+160 = mura a sinistra (dl2>0): VIRA/STRAMBA se la prima mura della simulazione e' diversa dalla attuale.
+      else if (poppa && simOn && simCache && simCache.A && typeof dl2 !== 'undefined' && regUse !== 'PROGRESSIVO' && regUse !== 'OSCILLANTE' && (window.VMG_simGap || 0) >= 8 && !(typeof A9 !== 'undefined' && A9 <= 5)) { var pkP = simBoards(simCache.A); if (pkP && pkP.length) pinkV = ((pkP[0].T > 0) === (dl2 < 0)); }
+    } catch (e) { pinkV = null; }
     if (pinkV === null) window.__pk = null;
     else { var pk = window.__pk || (window.__pk = { v: pinkV, c: pinkV, n: 0, len: rp.length, f: fase });   // isteresi: la tattica rosa cambia verdetto solo se la nuova indicazione resta per 2 punti di fila
       if (pk.f !== fase) { pk.v = pinkV; pk.c = pinkV; pk.n = 0; pk.f = fase; }
@@ -2361,7 +2401,7 @@ body { padding-block: 4px 0; }
     if (misKey !== window.__misKey) { window.__misKey = misKey; if (misKey) { try { if (navigator.vibrate) navigator.vibrate(300); } catch (e) {} } }
     var vcondH = vcond.map(function (x) { return misKey && x === regimeAuto ? '<span class="vreg-bad">' + x + '</span>' : x; });
     var nlTxt = '';   // layline piu' vicina in lunghezze, solo se entro 5
-    try { window.VMG_laySec = (layKeyUse && isFinite(layKeyUse.sec)) ? layKeyUse.sec : null; window.VMG_stSide = layKeyUse ? (layKeyUse.conv === 'R' ? 'DX' : 'SX') : (meanShift > 0 ? 'DX' : 'SX'); window.VMG_reg = regUse; } catch (e) {}
+    try { window.VMG_laySec = (layKeyUse && isFinite(layKeyUse.sec)) ? layKeyUse.sec : null; window.VMG_stSide = layKeyUse ? (layKeyUse.conv === 'R' ? 'DX' : 'SX') : (meanShift > 0 ? 'DX' : 'SX'); window.VMG_reg = regUse; window.VMG_layBoth = (typeof poppa !== 'undefined' && poppa) ? null : layBothTmp; } catch (e) {}
     try { window.VMG_nearD = (typeof nearD !== 'undefined') ? nearD : null; if (!poppa && typeof nearD !== 'undefined' && nearD != null && isFinite(nearD) && nearD <= 5 * 7.32) { var nlN = Math.round(nearD / 7.32); nlTxt = nearD < 0 ? 'OLTRE LA LAYLINE' : ''; } } catch (e) { nlTxt = ''; }
     var sT = simTimes(fase), perHtml = '';   // tempi dalla scia fucsia: quanto continuare e quanto manca alla boa
     if (vTxt === 'CONTINUA' && sT.per != null) perHtml = '<span id="vper">PER ' + mmss(sT.per) + '</span>';
@@ -2371,7 +2411,38 @@ body { padding-block: 4px 0; }
     window.VMG_eta = (etaSec != null && isFinite(etaSec) && etaSec > 0) ? etaSec : null;
     $('eta-l').textContent = poppa ? 'ETA CANCELLO' : 'ETA BOA';
     $('eta-v').textContent = etaSec != null && isFinite(etaSec) && etaSec > 0 ? Math.floor(Math.round(etaSec) / 60) + ':' + ('0' + (Math.round(etaSec) % 60)).slice(-2) : '–';
+    try { window.VMG_nAll = allPts.length; } catch (e) {}
     try { window.VMG_vc = { t: vTxt, s: vSub, vt: vt, fv: (typeof fVmg !== 'undefined' ? fVmg : null), ls: poppa ? ((pV && pV.layS != null && pV.layS > 0) ? pV.layS : null) : null }; } catch (e) {}
+    try {   // PIANO UNICO: stessa fonte per verdetto, STRATEGIA, LAYLINE, pulsante VIRA e voce. Tattica rosa prima, regole come riserva. Si ricalcola a ogni render ma cambia solo con i punti veri (isteresi di 2 punti).
+      var pl = { ph: poppa ? 'P' : 'B', act: vTxt, src: pinkV !== null ? 'SIM' : 'REG', side: null, regSide: null, laySide: null, laySec: null, layOwn: false, mode: '', arr: arrSec, note: '', vt: (vTxt === 'VIRA' || vTxt === 'STRAMBA') ? vt : '', per: sT.per, boa: sT.boa };
+      var sideN = function (v) { return v > 0 ? 'DX' : (v < 0 ? 'SX' : null); };
+      if (poppa) {
+        pl.regSide = pV && pV.side ? sideN(pV.side) : null;   // lato del campo (destra/sinistra) scelto dalla regola di poppa
+        pl.side = pl.regSide;
+        if (pinkV !== null && simCache && simCache.A) { var pbP = simBoards(simCache.A); if (pbP && pbP.length) pl.side = pbP[0].T > 0 ? 'DX' : 'SX'; }   // T>0 = prua vento+160 = verso destra
+      } else {
+        var curL = (typeof dl2 === 'number') ? (dl2 < 0 ? 'L' : 'R') : null;   // layline verso cui punta la prua (mura a dritta = sinistra)
+        var convR = layKeyUse ? layKeyUse.conv : null;                          // layline scelta dalle regole (rotazione + salvaguardia 1,6x)
+        pl.regSide = convR ? (convR === 'R' ? 'DX' : 'SX') : (Math.abs(meanShift) >= 3 ? sideN(meanShift) : null);
+        var convP = convR;
+        if (pinkV !== null && simCache && simCache.A) { var pbB = simBoards(simCache.A); if (pbB && pbB.length) convP = pbB[pbB.length - 1].T > 0 ? 'R' : 'L'; }   // ultimo bordo della simulazione = mura da cui si arriva in boa = layline scelta
+        if (convP) {
+          pl.laySide = convP === 'R' ? 'DX' : 'SX'; pl.side = pl.laySide; pl.layOwn = (convP === curL);
+          if (layKeyUse) pl.laySec = pl.layOwn ? layKeyUse.sec : (layBothTmp ? layBothTmp[convP] : null);
+        } else pl.side = pl.regSide;
+        if (typeof adv === 'string' && adv.indexOf('VAI ALLA BOA') === 0) pl.mode = 'BOA';
+      }
+      if (pl.src === 'SIM' && pl.regSide && pl.side && pl.regSide !== pl.side) pl.note = 'ROSA ' + pl.side + ' · REGOLE ' + pl.regSide;   // disaccordo dichiarato, non nascosto
+      window.VMG_plan = pl;
+      window.VMG_regSgn = (pl.note && pl.regSide) ? (pl.regSide === 'DX' ? 1 : -1) : 0;   // la prossima simulazione disegna la limone sul lato delle regole
+      try {   // disaccordo tattica rosa / regole: stesse due scie di prima (fucsia e giallo limone), la limone piu' spessa e con il lato delle regole davanti al ritardo; nessuna scia in piu'
+        var disg = !!pl.note;
+        var pb2 = document.querySelectorAll('#plot .svg-sim-b'); for (var bi2 = 0; bi2 < pb2.length; bi2++) pb2[bi2].classList.toggle('dis', disg);
+        var pl2 = document.querySelectorAll('#plot .svg-sim-lbl'); for (var li2 = 0; li2 < pl2.length; li2++) { var t2 = pl2[li2].textContent.replace(/^(DX|SX)\s/, ''); pl2[li2].textContent = (disg && pl.regSide ? pl.regSide + ' ' : '') + t2; }
+      } catch (e) {}
+      if (pl.side) window.VMG_stSide = pl.side;
+      window.VMG_layPlan = (!poppa && pl.laySide && typeof pl.laySec === 'number' && isFinite(pl.laySec)) ? { side: pl.laySide, sec: pl.laySec } : null;
+    } catch (e) { window.VMG_plan = null; window.VMG_layPlan = null; }
     $('verdict').setAttribute('data-v', (fl.length || pinkV !== null) ? (vTxt === 'VIRA' || vTxt === 'STRAMBA' ? 'vira' : 'continua') : '');
     $('verdict').setAttribute('data-w', layWarn ? '1' : '0');
     var nowVira = (fl.length > 0 || pinkV !== null) && (vTxt === 'VIRA' || vTxt === 'STRAMBA');   // vibrazione (telefono): appena serve virare e poi ogni 8 s finché resta VIRA
@@ -2394,7 +2465,7 @@ body { padding-block: 4px 0; }
     (function () {
       var pd3 = function (v) { return String(norm360(Math.round(v))).padStart(3, '0') + '°'; };
       var html = '<small class="vb ar"><span style="color:#FFD400;-webkit-text-stroke:0.4px #6b5a00">▲</span> ' + pd3(meanW) + '</small>';
-      window.VMG_wl = { mean: norm360(Math.round(meanW)), last: null, side: 0 };   // per la dashboard: freccia gialla (media) e freccia verde/rossa (ultimo tratto)
+      window.VMG_wl = { mean: norm360(Math.round(meanW)), last: null, side: 0, dmean: (windStored != null || est != null) ? ((meanW - wind + 540) % 360) - 180 : null };   // per la dashboard: freccia gialla (media) e freccia verde/rossa (ultimo tratto)
       if (hrp2.length > 1 && (windStored != null || est != null)) {
         var lw2 = wtr != null ? wtr : wind;
         var lsd = ((lw2 - wind + 540) % 360) - 180;
@@ -2694,6 +2765,45 @@ body { padding-block: 4px 0; }
     if (db) db.doc('meta/regime').set({ r: regimeForce || '' }).catch(function () {});
     render();
   });
+  // ---- MAPPA NAUTICA (pulsante D): sfondo di riferimento, scaricato solo quando serve, non entra in nessun calcolo ----
+  var mapOn = false, mapGrp = null, mapB = null;
+  function tileXY(lat, lon, z) { var n = Math.pow(2, z), r = rad(lat); return { x: (lon + 180) / 360 * n, y: (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n }; }
+  function tileLL(x, y, z) { var n = Math.pow(2, z); return { lon: x / n * 360 - 180, lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI }; }
+  function mapNeed(c, pad, z) {
+    var px = c.vs * pad, x0 = c.vx - px, y0 = c.vy - px, x1 = c.vx + c.vs + px, y1 = c.vy + c.vs + px, xs = [], ys = [];
+    [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].forEach(function (q) { var ll = c.inv(q[0], q[1]), t = tileXY(ll.lat, ll.lon, z); xs.push(t.x); ys.push(t.y); });
+    return { z: z, x0: Math.floor(Math.min.apply(null, xs)), x1: Math.floor(Math.max.apply(null, xs)), y0: Math.floor(Math.min.apply(null, ys)), y1: Math.floor(Math.max.apply(null, ys)), rect: [x0, y0, x1, y1] };
+  }
+  function mapApply() {
+    try {
+      var slot = document.getElementById('mapslot'), c = window.VMG_mapCtx; if (!slot || !c) return;
+      var pw = $('plot').clientWidth || 412, mppx = (c.vs / pw) / c.k;   // metri per pixel dello schermo
+      var z = Math.max(10, Math.min(18, Math.ceil(Math.log(156543.03 * Math.cos(rad(c.lat0)) / mppx) / Math.LN2))), nd = mapNeed(c, 0.25, z);
+      while (z > 10 && (nd.x1 - nd.x0 + 1) * (nd.y1 - nd.y0 + 1) > 60) { z--; nd = mapNeed(c, 0.25, z); }
+      var cur = mapNeed(c, 0, z), ok = mapB && mapB.key === c.key && mapB.z === z && cur.x0 >= mapB.x0 && cur.x1 <= mapB.x1 && cur.y0 >= mapB.y0 && cur.y1 <= mapB.y1;
+      if (!ok) {   // niente di nuovo da scaricare finche' il campo resta nella zona gia' caricata (nessun lampeggio)
+        var NS = 'http://www.w3.org/2000/svg', XL = 'http://www.w3.org/1999/xlink', g = document.createElementNS(NS, 'g'), base = document.createElementNS(NS, 'g'), sea = document.createElementNS(NS, 'g');
+        base.setAttribute('opacity', '.65'); g.appendChild(base); g.appendChild(sea);
+        var rc = nd.rect;
+        for (var tx = nd.x0; tx <= nd.x1; tx++) for (var ty = nd.y0; ty <= nd.y1; ty++) {
+          var a = tileLL(tx, ty, z), b = tileLL(tx + 1, ty, z), d = tileLL(tx, ty + 1, z), pN = c.W(a), pE = c.W(b), pS = c.W(d), pF = { x: pE.x + pS.x - pN.x, y: pE.y + pS.y - pN.y };
+          var bx0 = Math.min(pN.x, pE.x, pS.x, pF.x), bx1 = Math.max(pN.x, pE.x, pS.x, pF.x), by0 = Math.min(pN.y, pE.y, pS.y, pF.y), by1 = Math.max(pN.y, pE.y, pS.y, pF.y);
+          if (bx1 < rc[0] || bx0 > rc[2] || by1 < rc[1] || by0 > rc[3]) continue;
+          var tr = 'matrix(' + [(pE.x - pN.x) / 256, (pE.y - pN.y) / 256, (pS.x - pN.x) / 256, (pS.y - pN.y) / 256, pN.x, pN.y].map(function (v) { return v.toFixed(5); }).join(' ') + ')';
+          [[base, 'https://tile.openstreetmap.org/' + z + '/' + tx + '/' + ty + '.png'], [sea, 'https://tiles.openseamap.org/seamark/' + z + '/' + tx + '/' + ty + '.png']].forEach(function (L) {
+            var im = document.createElementNS(NS, 'image'); im.setAttribute('width', '256.6'); im.setAttribute('height', '256.6'); im.setAttribute('transform', tr); im.setAttribute('preserveAspectRatio', 'none');
+            im.setAttribute('href', L[1]); im.setAttributeNS(XL, 'xlink:href', L[1]); im.setAttribute('data-t', z + '/' + tx + '/' + ty); L[0].appendChild(im);
+          });
+        }
+        mapGrp = g; mapB = { key: c.key, z: z, x0: nd.x0, x1: nd.x1, y0: nd.y0, y1: nd.y1 };
+      }
+      slot.appendChild(mapGrp);
+      var svg = slot.ownerSVGElement, tx2 = document.createElementNS('http://www.w3.org/2000/svg', 'text');   // attribuzione richiesta dalle mappe aperte
+      tx2.setAttribute('x', (c.vx + c.vs * 0.015).toFixed(1)); tx2.setAttribute('y', (c.vy + c.vs * 0.985).toFixed(1)); tx2.setAttribute('font-size', (c.vs * 0.026).toFixed(1)); tx2.setAttribute('fill', '#334'); tx2.setAttribute('font-family', 'system-ui,sans-serif');
+      tx2.textContent = '\u00A9 OpenStreetMap \u00B7 OpenSeaMap'; svg.appendChild(tx2);
+    } catch (e) {}
+  }
+  $('btn-map').addEventListener('click', function () { mapOn = !mapOn; this.setAttribute('aria-pressed', mapOn ? 'true' : 'false'); render(); if (mapOn && !startPoint()) say('MAP: PRIMA CARICA BARCA O PIN (O UN PUNTO)'); });   // la mappa serve un punto di riferimento, non il GPS acceso
   $('btn-zoom').addEventListener('click', function () {
     zoomMan = zoomMan >= 5 ? 1 : zoomMan + 1; clearTimeout(window.__zt); window.__zt = setTimeout(function () { zoomMan = 0; $('btn-zoom').setAttribute('aria-pressed', 'false'); $('btn-zoom').setAttribute('data-z', '0'); render(); }, 15000); $('btn-zoom').setAttribute('aria-pressed', zoomMan ? 'true' : 'false'); $('btn-zoom').setAttribute('data-z', String(zoomMan)); render();
   });
@@ -3170,6 +3280,8 @@ body { padding-block: 4px 0; }
 .vrow .eta small,.vrow .eta b{color:#fff!important}
 .vrow .eta small{font-size:.7rem!important;letter-spacing:.12em}
 .vrow .eta b{font-size:1.9rem!important;line-height:1.05}
+#btn-map{width:44px!important;height:30px!important;min-width:0!important;min-height:0!important;padding:0!important;flex:0 0 44px;font-weight:800;font-size:.72rem;letter-spacing:.02em;display:inline-flex;align-items:center;justify-content:center}
+#btn-map[aria-pressed="true"]{background:#00B3FF;color:#00131F;border-color:#00B3FF}
 #btn-zoom,#btn-mc{width:38px!important;height:38px!important;min-width:0!important;min-height:0!important;padding:0!important;flex:0 0 38px;font-weight:800;font-size:1rem;display:inline-flex;align-items:center;justify-content:center}
 #btn-mc[aria-pressed="true"]{background:#C6E000;color:#1B2200;border-color:#C6E000}
 #btn-mc[data-nosig="1"]{opacity:.55}
@@ -3381,11 +3493,11 @@ function onPos(pos){var c=pos.coords,t=pos.timestamp||Date.now(),sp=null;
  prev={la:c.latitude,lo:c.longitude,t:t};
  window.VMG_lastPos={lat:c.latitude,lon:c.longitude,t:Date.now()};
  if(sp!=null){kt=sp*1.943844;tOk=Date.now();}
- try{if(window.VMG_onFix)window.VMG_onFix(pos);}catch(x){}try{if(window.VMG_shiftFeed)window.VMG_shiftFeed(c.latitude,c.longitude,Date.now(),kt);}catch(x){}
+ try{if(window.VMG_bgFix)window.VMG_bgFix(c.latitude,c.longitude,Date.now());}catch(x){}try{if(window.VMG_onFix)window.VMG_onFix(pos);}catch(x){}try{if(window.VMG_shiftFeed)window.VMG_shiftFeed(c.latitude,c.longitude,Date.now(),kt);}catch(x){}
  show();}
 function show(){var s='\u2013';if(kt!=null&&Date.now()-tOk<8000)s=(kt<0.15?0:kt).toFixed(1).replace('.',',');if(v.textContent!==s)v.textContent=s;}
 function start(){if(wid!=null||!navigator.geolocation)return;try{wid=navigator.geolocation.watchPosition(onPos,function(){},{enableHighAccuracy:true,maximumAge:0,timeout:20000});}catch(e){}}
-function stop(){if(wid!=null){try{navigator.geolocation.clearWatch(wid);}catch(e){}}wid=null;prev=null;kt=null;window.VMG_lastPos=null;try{if(window.VMG_shiftReset)window.VMG_shiftReset();}catch(x){}show();}
+function stop(){if(wid!=null){try{navigator.geolocation.clearWatch(wid);}catch(e){}}wid=null;prev=null;kt=null;window.VMG_lastPos=null;try{if(window.VMG_bgReset)window.VMG_bgReset();}catch(e){}try{if(window.VMG_shiftReset)window.VMG_shiftReset();}catch(x){}show();}
 function sync(){if(g.getAttribute('aria-pressed')==='true')start();else stop();}
 try{new MutationObserver(sync).observe(g,{attributes:true,attributeFilter:['aria-pressed']});}catch(e){}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&g.getAttribute('aria-pressed')==='true'){stop();start();}});
@@ -3474,10 +3586,10 @@ dis();setInterval(dis,250);
 <style>
 #btn-auto{grid-column:6;grid-row:1;justify-self:start;align-self:start;width:calc(100% - 4px);height:40px;box-sizing:border-box;border:2px solid var(--line);border-radius:10px;background:var(--surface);color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;font:800 1.4rem/1 system-ui,sans-serif;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
 #btn-auto small{font-size:.6rem;font-weight:800;letter-spacing:.02em;margin-top:2px;min-height:.7em;line-height:1}
-#btn-auto[aria-pressed="true"]{color:var(--fg);border-color:#7a8a8f}
+#btn-auto[aria-pressed="true"]{background:#39FF14;color:#000;border-color:#00C800}
 #btn-auto[data-st]{color:#000;font-weight:900}
 #btn-auto[data-st="ok"]{border-color:#00C800;background:#39FF14}
-#btn-auto[data-st="wait"]{border-color:#0090FF;background:#00E5FF}
+#btn-auto[data-st="wait"]{border-color:#00C800;background:#39FF14}
 #btn-auto[data-st="watch"]{border-color:#E6C800;background:#FFEE00}
 #btn-auto[data-st="cand"]{border-color:#E02000;background:#FF5A00}
 </style>
@@ -3635,11 +3747,20 @@ window.VMG_simPop=open;
 </script>
 
 <script>
-/* ANALISI SALTI (bolinometro da COG GPS): alimenta solo i due quadrati SX/DX della dashboard; non tocca scie, verdetto e strategia */
+/* ANALISI SALTI (bolinometro da COG GPS): alimenta solo i due quadrati SX/DX della dashboard; non tocca scie, verdetto e strategia
+   REM valutazioni fatte (dic 2026, prove con punti GPS simulati su entrambe le mure, bolina e poppa; nessuna prova in acqua):
+   - RIFERIMENTO: dopo ogni manovra (mura nuova confermata da 2 letture a 10 s) = media circolare dei COG tra 10 e 20 s dopo l'istante della manovra
+     (fallback a 40 s); si fissa una volta sola fino alla manovra successiva. In poppa anche la velocità media nella stessa finestra.
+   - CONFRONTO: ogni 10 s, media circolare degli ultimi 18 s (velocità: ultimi 10 s) contro il riferimento; esito valido dopo 2 letture uguali.
+   - BOLINA: valore = (mura dritta ? +1 : -1) * (COG attuale - COG di riferimento), in gradi. >= +3 BUONO, <= -3 SCARSO, in mezzo STABILE.
+     RAFFICA (neutro) se velocità >= +10% e componente verso il vento non cala. Il valore è la variazione di rotta: equivale al salto di vento solo se l'angolo al vento è costante.
+   - POPPA: valore = (V attuale * cos(angolo con asse boa W+180) - V rif * cos(angolo rif)) / (V rif * cos(angolo rif)) * 100, in %. >= +3% BUONO, <= -3% SCARSO. Niente RAFFICA.
+   - ATTENDI: velocità < 2 kn, variazione di prua > 40° (manovra in corso) o riferimento non ancora disponibile.
+   - Il vento dell'app (st.wind) serve solo per riconoscere la mura e la raffica in bolina; non entra nel valore. */
 (function(){
 try{
 var fx=[],cg=[],S={star:null,b:null,out:'ATTENDI',cog:null};
-var curSide=null,lastFase=null,tman=0,ref=null,cand='',cn=0,lastCog=0,lastEv=0,sCand=null,sN=0;
+var curSide=null,lastFase=null,tman=0,ref=null,kref=null,cand='',cn=0,lastCog=0,lastEv=0,sCand=null,sN=0;
 function R(x){return x*Math.PI/180;}
 function nm(a){return ((a%360)+360)%360;}
 function df(a,b){return ((a-b+540)%360)-180;}
@@ -3647,7 +3768,7 @@ function cm(a){if(!a.length)return null;var s=0,c=0;for(var i=0;i<a.length;i++){
 function mean(a){if(!a.length)return null;var s=0;for(var i=0;i<a.length;i++)s+=a[i];return s/a.length;}
 function dist(p,q){var dy=(q.lat-p.lat)*111320,dx=(q.lon-p.lon)*111320*Math.cos(R((p.lat+q.lat)/2));return Math.sqrt(dx*dx+dy*dy);}
 function brg(p,q){var dy=q.lat-p.lat,dx=(q.lon-p.lon)*Math.cos(R((p.lat+q.lat)/2));return nm(Math.atan2(dx,dy)*180/Math.PI);}
-function reset(){fx=[];cg=[];S.star=null;S.b=null;S.out='ATTENDI';S.cog=null;curSide=null;lastFase=null;tman=0;ref=null;cand='';cn=0;lastCog=0;lastEv=0;sCand=null;sN=0;}
+function reset(){fx=[];cg=[];S.star=null;S.b=null;S.u='\u00B0';S.out='ATTENDI';S.cog=null;curSide=null;lastFase=null;tman=0;ref=null;kref=null;cand='';cn=0;lastCog=0;lastEv=0;sCand=null;sN=0;}
 window.VMG_shiftReset=reset;window.VMG_shift=S;
 window.VMG_shiftFeed=function(lat,lon,t,kt){
   try{
@@ -3672,16 +3793,26 @@ window.VMG_shiftFeed=function(lat,lon,t,kt){
     var age=t-tman;
     if(ref==null&&age>=20000){var ra=[];for(var k=0;k<cg.length;k++)if(cg[k].t>=tman+10000&&cg[k].t<=tman+20000)ra.push(cg[k].c);
       if(ra.length)ref=cm(ra);else if(age>=40000)ref=cog;}
+    if(ref==null)kref=null;
+    else if(kref==null){var kr=[];for(var mr=0;mr<fx.length;mr++)if(fx[mr].kt!=null&&fx[mr].t>=tman+10000&&fx[mr].t<=tman+20000)kr.push(fx[mr].kt);kref=kr.length?mean(kr):null;}
     var ks=[],ko=[];for(var m=0;m<fx.length;m++){if(fx[m].kt==null)continue;if(t-fx[m].t<=10000)ks.push(fx[m].kt);else if(t-fx[m].t>=20000&&t-fx[m].t<=80000)ko.push(fx[m].kt);}
     var kNow=mean(ks),kOld=mean(ko);
     if(ref==null||kNow==null||kNow<2){S.out='ATTENDI';S.b=null;cand='';cn=0;return;}
     var d=df(cog,ref);
     if(Math.abs(d)>40){S.out='ATTENDI';S.b=null;cand='';cn=0;return;}   // manovra in corso
-    var b=(star?1:-1)*d;if(poppa)b=-b;S.b=b;
-    var gust=false;
-    if(kOld!=null&&kOld>0.5){var aN=Math.abs(Math.cos(R(poppa?df(cog,W+180):df(cog,W)))),aO=Math.abs(Math.cos(R(poppa?df(ref,W+180):df(ref,W))));
-      gust=kNow>=1.10*kOld&&kNow*aN>=kOld*aO;}
-    var c=gust?'RAFFICA':(b>=3?'BUONO':(b<=-3?'SCARSO':'STABILE'));
+    var b,c;
+    if(poppa){   /* poppa: conta solo andare più veloci verso la boa = velocità × coseno dell'angolo con l'asse (vento + 180), confrontata con quella di riferimento; soglia 3% */
+      var ax=W+180,vN=kNow*Math.cos(R(df(cog,ax))),vR=(kref!=null)?kref*Math.cos(R(df(ref,ax))):null;
+      if(vR==null||!(vR>0.3)||!(vN>0)){S.out='ATTENDI';S.b=null;S.u='%';cand='';cn=0;return;}
+      b=(vN-vR)/vR*100;S.b=b;S.u='%';
+      c=b>=3?'BUONO':(b<=-3?'SCARSO':'STABILE');
+    }else{
+      b=(star?1:-1)*d;S.b=b;S.u='\u00B0';
+      var gust=false;
+      if(kOld!=null&&kOld>0.5){var aN=Math.abs(Math.cos(R(df(cog,W)))),aO=Math.abs(Math.cos(R(df(ref,W))));
+        gust=kNow>=1.10*kOld&&kNow*aN>=kOld*aO;}
+      c=gust?'RAFFICA':(b>=3?'BUONO':(b<=-3?'SCARSO':'STABILE'));
+    }
     if(c===cand)cn++;else{cand=c;cn=1;}
     if(cn>=2)S.out=c;
   }catch(e){}
@@ -3696,14 +3827,15 @@ var ov=null,iv=null,prevOv=['',''],prevY=0;
 function g(i){var e=document.getElementById(i);return e?e.textContent.replace(/\s+/g,' ').trim():'';}
 function num(t){var m=/(\d+)/.exec(t||'');return m?m[1]:'';}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+var altLay=0,altTap=0;   // altra layline: scade dopo 10 s
 function cell(cls,lab,val,sub,src,col){return '<div class="c '+cls+'" data-src="'+src+'"'+(col?' data-col="'+col+'"':'')+'>'+(lab?'<small>'+esc(lab)+'</small>':'')+'<b>'+esc(val)+'</b>'+(sub?'<i>'+esc(sub)+'</i>':'')+'</div>';}
-function pr3(pv){   // PRUA divisa in tre, senza titoli: prua, rotazione del vento (freccia verde o rossa), rotazione media (freccia gialla)
-  var wl=window.VMG_wl||{},p3=function(n){return n==null?'\u2013':String(n).padStart(3,'0')+'\u00B0';};
+function pr3(pv){   // PRUA divisa in tre, senza titoli: prua, rotazione del vento (freccia verde o rossa) e rotazione media (freccia gialla), entrambe come differenza con il vento impostato
+  var wl=window.VMG_wl||{},p3=function(n){if(n==null||!isFinite(n))return '\u2013';var r=Math.round(n);return (r>0?'+':(r<0?'\u2212':''))+String(Math.abs(r)).padStart(2,'0')+'\u00B0';};   // differenza con il vento impostato, in gradi con segno
   var cl=wl.side>0?'#39FF14':(wl.side<0?'#FF1744':'#8FA3AB');
   return '<div class="c pr3" data-src="rp-prua">'
    +'<div class="p3"><span class="ar" style="visibility:hidden">\u25B2</span><b>'+pv+'</b></div>'
-   +'<div class="p3"><span class="ar" style="color:'+cl+'">\u25B2</span><b>'+p3(wl.last)+'</b></div>'
-   +'<div class="p3"><span class="ar" style="color:#FFD400">\u25B2</span><b>'+p3(wl.mean)+'</b></div>'
+   +'<div class="p3"><span class="ar" style="color:'+cl+'">\u25B2</span><b>'+p3(wl.last==null?null:wl.side)+'</b></div>'
+   +'<div class="p3"><span class="ar" style="color:#FFD400">\u25B2</span><b>'+p3(wl.dmean)+'</b></div>'
    +'</div>';
 }
 function btnCell(){   // copie dei pulsanti della base (XP, VIRA, B1, GT) e A solo in visualizzazione; i colori vengono dagli originali
@@ -3744,30 +3876,51 @@ function tgtCell(){
   else if(typeof nd==='number'&&isFinite(nd)){var spm=parseFloat(String(kn).replace(',','.'));if(isFinite(spm)&&spm>0.5){var sec=Math.abs(nd)/(spm*0.514444);dv=nd<0?'OLTRE':(Math.floor(sec/60)+':'+('0'+Math.round(sec%60)).slice(-2));}}
   // strategia in base al tipo di vento riconosciuto
   var sv='–',ss='';
-  if(typeof ls==='number'&&isFinite(ls)&&ls>0&&ls<=120&&!poppa){sv='ALLA LAYLINE '+sd;ss='TRA '+Math.floor(ls/60)+':'+('0'+Math.round(ls%60)).slice(-2);}
+  var pln=window.VMG_plan||null,psd=(pln&&pln.side)||sd,lpl=window.VMG_layPlan||null;
+  function fm(x){x=Math.round(x);return Math.floor(x/60)+':'+('0'+(x%60)).slice(-2);}
+  var vcx=window.VMG_vc||{};
+  if(pln&&pln.mode==='BOA'){sv='VAI ALLA BOA';ss=(typeof pln.arr==='number'&&isFinite(pln.arr))?'ARRIVO '+fm(pln.arr):'SULLA LAYLINE';}
+  else if(pln&&(pln.act==='VIRA'||pln.act==='STRAMBA')){sv=pln.act+' '+(pln.vt?String(pln.vt).toUpperCase().replace(/^TRA\s*/,''):'ORA');ss=pln.note||((pln.src==='SIM'?'TATTICA ROSA':'REGOLE')+(psd?' \u00B7 '+psd:''));}
+  else if(poppa){
+    var pls=vcx.ls;
+    if(typeof pls==='number'&&isFinite(pls)&&pls>0&&pls<=120){sv='ALLA LAYLINE';ss='CANCELLO \u00B7 TRA '+fm(pls);}
+    else if(reg0==='OSCILLANTE'){sv='SULLO SCARSO';ss='STRAMBA SU Wm';}
+    else if(pln&&pln.side){sv='VAI A '+pln.side;ss=pln.note||(pln.src==='SIM'?'TATTICA ROSA':(reg0==='PROGRESSIVO'?'ROTAZIONE \u00B7 LATO OPPOSTO':'PRESSIONE'));}
+    else{sv='AL CANCELLO';ss='NESSUN LATO PREFERITO';}
+  }
+  else if(lpl&&lpl.sec>0&&lpl.sec<=120&&pln&&pln.layOwn){sv='ALLA LAYLINE '+lpl.side;ss='TRA '+fm(lpl.sec);}
   else if(reg0==='OSCILLANTE'){sv='STAI AL CENTRO';ss='VIRA SUI SALTI';}
-  else if(reg0==='PROGRESSIVO'){sv='VAI A '+sd;ss='VENTO PERSISTENTE';}
-  else if(reg0==='STABILE'){sv=poppa?'VAI A '+sd:'ALLA LAYLINE '+sd;ss='VENTO STABILE';}
+  else if(reg0==='PROGRESSIVO'){sv='VAI A '+psd;ss=(pln&&pln.note)||(pln&&pln.src==='SIM'?'TATTICA ROSA':'VENTO PERSISTENTE');}
+  else if(reg0==='STABILE'){sv='ALLA LAYLINE '+psd;ss=(pln&&pln.note)||'VENTO STABILE';}
   else if(reg0==='PULSANTE'||reg0==='INSTABILE'){sv='AGLI ESTREMI';ss='CERCA PRESSIONE';}
   var sh=window.VMG_shift||{},so=sh.out||'ATTENDI',sb=sh.b,sok=(so==='BUONO'||so==='SCARSO'||so==='STABILE'||so==='RAFFICA')&&typeof sb==='number'&&isFinite(sb);
-  function sgn(v){var r=Math.round(v);return (r>0?'+':(r<0?'\u2212':''))+Math.abs(r)+'\u00B0';}
+  function sgn(v){var r=Math.round(v);return (r>0?'+':(r<0?'\u2212':''))+Math.abs(r)+(sh.u==='%'?'%':'\u00B0');}
   function dd(a,b){return ((a-b+540)%360)-180;}
   var curSx=true;if(sx&&dx&&typeof sh.cog==='number')curSx=Math.abs(dd(sh.cog,+sx))<=Math.abs(dd(sh.cog,+dx));else if(sh.star!=null)curSx=!!sh.star;
   var oo=so==='BUONO'?'SCARSO':(so==='SCARSO'?'BUONO':so);
-  function sq(isCur,tg){var v=sok?sgn(isCur?sb:-sb):'\u2013',lb=isCur?so:oo,cl=(isCur?so:oo);return {v:v,s:'',c:cl==='BUONO'?'g':''};}   // si illumina solo il lato BUONO; niente scritte, solo il valore
+  function sq(isCur,tg){var v=sok?sgn(isCur?sb:-sb):'';return {v:v,s:thr,nd:!sok,c:isCur?(so==='BUONO'?'g':(so==='SCARSO'?'r':'n')):(sok?'d':'n')};}   // si colora solo la mura su cui navighi: verde se BUONO, rosso se SCARSO; l'altra resta neutra e spenta
 
+  var thr='\u22123 | +3'+(poppa?'%':'\u00B0');   // REM promemoria soglie BUONO/SCARSO al posto del trattino (poppa in %, bolina in gradi)
   var qs=sq(curSx,sx),qd=sq(!curSx,dx);
   var bt=g('val-beat').replace(/\s*mn$/i,'')||'–';
   var regItems=reg.split(' · '),subs=[];   // indicazioni del verdetto come nella base (senza ripetere il regime, che ha la sua casella)
   var vs=vd.querySelectorAll('.vsub');for(var qi=0;qi<vs.length;qi++){vs[qi].textContent.split(' · ').forEach(function(t){t=t.replace(/\s+/g,' ').trim();if(t&&regItems.indexOf(t)<0&&subs.indexOf(t)<0)subs.push(t);});}
   var dl=document.getElementById('btn-dly'),dtx=dl?dl.textContent.replace(/\s+/g,' ').trim():'',cnt=(dtx&&dtx.charAt(0)!=='+')?dtx:(window.VMG_next?g('cnt-v'):'');if(!cnt||cnt==='–'){var sx=window.VMG_secs?window.VMG_secs():0;cnt=sx?(Math.floor(sx/60)+':'+('0'+(sx%60)).slice(-2)):'–';}   // countdown che scorre: partenza (se in corso), altrimenti COUNT
-  var layLab=(typeof ls==='number'&&isFinite(ls))?'LAYLINE '+sd:'LAYLINE';
+  var layLab=(typeof ls==='number'&&isFinite(ls))?'LAYLINE '+sd:'LAYLINE',laySub='MIN';
+  if(lpl&&!poppa){layLab='LAYLINE '+lpl.side;dv=lpl.sec<=0?'OLTRE':fm(lpl.sec);}   // lato e tempo vengono dalla stessa layline del piano
+  else if(poppa&&typeof vcx.ls==='number'&&isFinite(vcx.ls)&&vcx.ls>0){layLab='LAYLINE';dv=fm(vcx.ls);}   // poppa: layline del cancello
+  var lb=window.VMG_layBoth;
+  if(altLay>Date.now()&&lb&&!poppa){   // altra layline: tempo, poi dopo 10 s si torna a quella della strategia
+    var oc=((lpl&&lpl.side)||sd)==='DX'?'L':'R',os=lb[oc];
+    layLab='LAYLINE '+(oc==='R'?'DX':'SX');laySub='ALTRA';
+    dv=(typeof os==='number'&&isFinite(os))?(os<=0?'OLTRE':(Math.floor(os/60)+':'+('0'+Math.round(os%60)).slice(-2))):'\u2013';
+  }
   return '<div class="gr">'
    +cell('','WIND',wd,'','btn-wind')+cell('','BUSSOLA',bus,'','mc-toast')+'<div class="h2">'+cell('','KNOT',ws||'–','','btn-wspd')+cell('','BEAT',bt,'MN','btn-beat')+'</div>'
-   +cell('t2',poppa?'SX':'DX',qs.v,qs.s,'tack-l',qs.c)+cell('t2','GPS KT',gk,'','@spd-v')+cell('t2',poppa?'DX':'SX',qd.v,qd.s,'tack-r',qd.c)
+   +cell('t2'+(qs.nd?' nd':''),poppa?'SX':'DX',qs.v,qs.s,'tack-l',qs.c)+cell('t2','GPS KT',gk,'','@spd-v')+cell('t2'+(qd.nd?' nd':''),poppa?'DX':'SX',qd.v,qd.s,'tack-r',qd.c)
    +tgtCell()+cell('','VMG KN',vmg,'','d-vmg')+pr3(pm?pm[1]+'°':'–')
    +'<div class="w2">'+cell('notit','',main,subs.join(' · '),'verdict').replace(/<\/div>$/,'<button type="button" class="vq" data-act="btn-voice">V</button></div>')+btnCell()+'</div>'
-   +'<div class="w2 l">'+cell('lay','STRATEGIA',sv,ss,'btn-regime')+'<div class="h3">'+cell('lay2',layLab,dv,'MIN','t-lay')+cell('cnt','COUNT',cnt,'','eta')+'</div>'+'</div>'
+   +'<div class="w2 l">'+cell('lay','STRATEGIA',sv,ss,'btn-regime')+'<div class="h3">'+cell('lay2',layLab,dv,laySub,'t-lay')+cell('cnt','COUNT',cnt,'','eta')+'</div>'+'</div>'
    +'</div>';
 }
 function solid(el){var e=el;while(e&&e.nodeType===1){var c=getComputedStyle(e).backgroundColor;if(/^color\(/.test(c)&&!/\/\s*0(\.0*)?\)/.test(c))return c;var m=/rgba?\(([^)]+)\)/.exec(c);if(m){var p=m[1].split(',');if(p.length<4||parseFloat(p[3])>0.05)return c;}e=e.parentNode;}return '#fff';}
@@ -3776,7 +3929,8 @@ function paint(){   // stessi colori dei campi della base
   for(var i=0;i<cs.length;i++){var c=cs[i],sid=c.getAttribute('data-src'),el;
     if(sid.charAt(0)==='@'){el=document.getElementById(sid.slice(1));el=el&&el.parentNode;}else el=document.getElementById(sid);
     if(!el)continue;var k=getComputedStyle(el),bg=solid(el),fg=k.color,bd=(parseFloat(k.borderTopWidth)>0&&k.borderTopStyle!=='none')?k.borderTopColor:bg;
-    var cc=c.getAttribute('data-col');if(cc==='g'){bg='#39FF14';fg='#06210A';bd='#25C70B';}else if(cc==='r'){bg='#FF1744';fg='#FFFFFF';bd='#C4001F';}
+    var cc=c.getAttribute('data-col');if(cc==='g'){bg='#39FF14';fg='#06210A';bd='#25C70B';}else if(cc==='r'){bg='#FF1744';fg='#FFFFFF';bd='#C4001F';}else if(cc==='n'||cc==='d'){bg='#12222a';fg='#E8F0F3';bd='#2c4650';}
+    c.style.opacity=(cc==='d')?'.55':'';
     c.style.background=bg;c.style.borderColor=bd;
     var t=c.querySelectorAll('small,b,i');for(var j=0;j<t.length;j++)t[j].style.color=fg;}
 }
@@ -3795,7 +3949,10 @@ function open(){
   if(ov)return;
   ov=document.createElement('div');ov.id='v-pop';
   ov.innerHTML='<div class="card"><button type="button" class="x" aria-label="Chiudi">×</button><div class="body"></div></div>';
-  ov.addEventListener('pointerdown',function(e){var b=e.target.closest&&e.target.closest('button[data-act]');if(!b)return;e.preventDefault();
+  ov.addEventListener('pointerdown',function(e){
+    var lc=e.target.closest&&e.target.closest('.c.lay2');
+    if(lc){var nw=Date.now();if(nw-altTap<400&&window.VMG_layBoth){altLay=nw+10000;altTap=0;try{fill();}catch(x){}setTimeout(function(){try{if(ov)fill();}catch(x){}},10100);}else altTap=nw;return;}
+    var b=e.target.closest&&e.target.closest('button[data-act]');if(!b)return;e.preventDefault();
     var o=document.getElementById(b.getAttribute('data-act'));if(o&&!o.disabled){try{o.click();}catch(x){}try{if(navigator.vibrate)navigator.vibrate(20);}catch(x){}}
     setTimeout(function(){try{fill();}catch(x){}},120);});
   var old=document.getElementById('v-pop-css');if(old)old.remove();
@@ -3821,7 +3978,7 @@ function open(){
   +'#v-pop .h2 .c i{font-size:min(17cqh,24cqw)}'
   +'#v-pop .t2 small{font-size:min(18cqh,14cqw)}'
   +'#v-pop .t2 b{font-size:min(62cqh,30cqw)}'
-  +'#v-pop .t2 i{font-size:min(16cqh,9.5cqw)}'
+  +'#v-pop .t2 i{font-size:min(16cqh,9.5cqw);opacity:.5}#v-pop .t2.nd i{font-size:min(24cqh,13cqw);opacity:.6}'
   +'#v-pop .v b{font-size:min(38cqh,12cqw)}'
   +'#v-pop .lay b{font-size:min(46cqh,10.2cqw)}'
   +'#v-pop .lay small{font-size:min(20cqh,13cqw)}'
@@ -3878,14 +4035,14 @@ try{if('serviceWorker' in navigator){window.addEventListener('load',function(){n
 #btn-voice:disabled{opacity:.4}
 </style>
 <script>
-/* VOCE (it-IT, sintesi del telefono, anche offline). Frasi: AZIONE + MOTIVO (+ TEMPO). Solo annunci, nessun calcolo.
-   VIRA/STRAMBA STRATEGIA|LAYLINE · CONTINUA STRATEGIA · VIRA|STRAMBA LAYLINE A n MINUTI (da 2 min prima) · BOA|GATE n MINUTI (da 2 min prima) */
+/* VOCE (it-IT, sintesi del telefono, anche offline). Un aggiornamento a ogni punto di coordinate vero (non la scia di sfondo):
+   VIRA|STRAMBA STRATEGIA|LAYLINE ora/1 minuto/n minuti · CONTINUA STRATEGIA, vira … · BOA|GATE … (da 2 min prima) · Buono/Scarso · VMG · Vento ruotato */
 (function(){
 var btn=document.getElementById('btn-voice');if(!btn)return;
 var SS=null;try{SS=window.speechSynthesis||null;}catch(e){}
 if(!SS||typeof SpeechSynthesisUtterance==='undefined'){btn.disabled=true;return;}
 var on=true;   // V parte sempre accesa (anche dopo RESTORE)
-var voice=null,last={},q=[],busy=false;
+var voice=null,last={},q=[],busy=false,pausing=false;
 function pick(){try{var vs=SS.getVoices()||[],best=null;for(var i=0;i<vs.length;i++){var v=vs[i];if(/^it/i.test(v.lang)){if(!best||(v.localService&&!best.localService))best=v;}}voice=best;}catch(e){}}
 pick();try{SS.addEventListener('voiceschanged',pick);}catch(e){}
 function paint(){btn.setAttribute('aria-pressed',on?'true':'false');}
@@ -3899,8 +4056,8 @@ function next(){
 /* urgent: interrompe e svuota la coda (manovre); altrimenti si accoda dietro alla frase in corso */
 function say(t,key,gap,urgent){
   if(!on)return;t=String(t).replace(/layline/gi,'lailain');var n=Date.now();if(key&&gap&&last[key]&&n-last[key]<gap)return;if(key)last[key]=n;
-  if(urgent){q=[t];try{SS.cancel();}catch(e){}busy=false;next();return;}
-  if(q.length>3)q.shift();q.push(t);if(!busy)next();
+  if(urgent){q=[t];try{SS.cancel();}catch(e){}busy=false;pausing=true;setTimeout(function(){pausing=false;next();},150);return;}   /* breve pausa dopo cancel(): su alcuni Chrome per Android la frase subito dopo si perde */
+  if(q.length>3)q.shift();q.push(t);if(!busy&&!pausing)next();
 }
 window.VMG_say=say;
 window.VMG_voiceOn=function(){on=true;paint();};
@@ -3909,53 +4066,52 @@ document.addEventListener('pointerdown',function(){try{var u=new SpeechSynthesis
 btn.addEventListener('click',function(){on=!on;try{localStorage.setItem('vmg-voice',on?'1':'0');}catch(e){}paint();
   if(on){pick();say('Strategia attiva',null,0,true);}else{q=[];busy=false;try{SS.cancel();}catch(e){}btn.removeAttribute('data-speak');}});
 paint();
-var LAB={120:'2 minuti',60:'1 minuto',30:'30 secondi',10:'10 secondi'};
-function secWords(sec){sec=Math.round(sec);if(sec>=90)return Math.round(sec/60)+' minuti';return sec+' secondi';}
-var pv=null,vN=0,saidTra=false,sLay={},sBoa={},pFase=null,pAuto='',pT='',pSh='',pOver=false,pVm=null,pRot=0,pPop=null,pPopFase=null;
+/* tempo di riferimento detto sempre così: sotto 30 s "ora", da 30 s a 1 minuto "1 minuto", poi minuti arrotondati */
+function ref(sec){if(sec==null||!isFinite(sec))return null;if(sec<30)return 'ora';if(sec<90)return '1 minuto';return Math.round(sec/60)+' minuti';}
+function parseTra(t){var m=/TRA\s*(\d+)\s*min\s*(?:(\d+)\s*s)?|TRA\s*(\d+)\s*s/i.exec(t||'');if(m)return m[3]!=null?+m[3]:((+m[1])*60+(m[2]?+m[2]:0));var m2=/TRA\s*(\d+):(\d+)/.exec(t||'');return m2?(+m2[1])*60+(+m2[2]):null;}
+var pFase=null,pAuto='',pOver=false,pVm=null,pPop=null,pPopFase=null,lastN=null,pendAt=0,pVt=null;
+/* aggiornamento vocale a ogni punto di coordinate VERO (non la scia di sfondo): una sola frase con tutto */
+function announce(){
+  var vc=window.VMG_vc||{},st0=window.VMG_st||{},fase=st0.fase,poppa=(typeof fase==='number')&&fase%2===1;
+  var act=(vc.t==='STRAMBA'||poppa)?'Strambata':'Vira',isV=(vc.t==='VIRA'||vc.t==='STRAMBA'),parts=[],r;
+  var T=null;try{T=window.VMG_simTimes?window.VMG_simTimes():null;}catch(e){}
+  if(isV){
+    var why=vc.s==='LAYLINE'?'layline':'strategia',sec=parseTra(vc.vt);
+    parts.push(act+' '+why+' '+(ref(sec==null?0:sec)));
+  }else if(vc.t==='CONTINUA'){
+    var mp=/PER\s*(\d+):(\d+)/i.exec(vc.vt||''),sp=(T&&typeof T.per==='number'&&isFinite(T.per))?T.per:(mp?(+mp[1])*60+(+mp[2]):null);
+    r=ref(sp);parts.push('Continua strategia'+(r?', vira '+r:''));
+  }
+  var ls=(vc.ls!=null)?vc.ls:window.VMG_laySec;
+  if(!isV&&typeof ls==='number'&&isFinite(ls)&&ls>0&&ls<=150)parts.push(act+' layline '+ref(ls));
+  var tb=(T&&typeof T.boa==='number'&&isFinite(T.boa))?T.boa:((typeof window.VMG_eta==='number'&&window.VMG_eta>0)?window.VMG_eta:null);
+  if(tb!=null&&tb>0&&tb<=150)parts.push((poppa?'Gate ':'Boa ')+ref(tb));
+  var so=(window.VMG_shift||{}).out||'';
+  if(so==='BUONO')parts.push('Buono');else if(so==='SCARSO')parts.push('Scarso');
+  if(vc.fv===true)parts.push('VMG bassa');else if(vc.fv===false&&pVm===true)parts.push('VMG target');
+  if(vc.fv===true||vc.fv===false)pVm=vc.fv;
+  var rs=(window.VMG_wl||{}).side;
+  if(typeof rs==='number'&&isFinite(rs)&&Math.round(Math.abs(rs))>=3)parts.push('Vento ruotato a '+(rs>0?'destra ':'sinistra ')+Math.round(Math.abs(rs))+' gradi');
+  if(parts.length)say(parts.join('. '),null,0,true);
+}
 function tick(){
   if(!on)return;
   try{
     var vc=window.VMG_vc||{},st0=window.VMG_st||{},fase=st0.fase,poppa=(typeof fase==='number')&&fase%2===1;
-    var act=(vc.t==='STRAMBA'||poppa)?'Strambata':'Vira';
-    var isV=(vc.t==='VIRA'||vc.t==='STRAMBA');
-    /* manovra: VIRA/STRAMBA + motivo (+ tempo) ; CONTINUA STRATEGIA */
-    if(isV){
-      var why=vc.s==='LAYLINE'?'layline':'strategia',m=/TRA\s*(\d+)\s*min\s*(?:(\d+)\s*s)?|TRA\s*(\d+)\s*s/i.exec(vc.vt||''),sec=null;
-      if(m){sec=m[3]!=null?+m[3]:((+m[1])*60+(m[2]?+m[2]:0));}
-      else{var m2=/TRA\s*(\d+):(\d+)/.exec(vc.vt||'');if(m2)sec=(+m2[1])*60+(+m2[2]);}
-      if(pT!=='V'){vN=0;saidTra=false;last.vi=0;}
-      if(sec!=null){if(!saidTra){saidTra=true;say(act+' '+why+' tra '+secWords(sec),'vt',0,true);}}
-      else{var n=Date.now();if(vN<3&&(!last.vi||n-last.vi>10000)){last.vi=n;vN++;say(act+' '+why,null,0,true);}}
-      pT='V';
-    }else if(vc.t==='CONTINUA'){
-      if(pT==='V')say('Continua strategia',null,0,true);
-      pT='C';
-    }else pT='';
-    /* salto di vento in navigazione (stessa analisi dei quadrati DX/SX): BUONO o SCARSO, solo al cambio, almeno 30 s tra due avvisi uguali */
-    var sh=window.VMG_shift||{},so=sh.out||'';
-    if(so==='BUONO'||so==='SCARSO'){if(pSh!==so){say(so==='BUONO'?'Buono':'Scarso','sh'+so,30000);}pSh=so;}
-    else if(so==='STABILE'||so==='ATTENDI')pSh='';
-    /* VMG: solo "VMG bassa" e "VMG target" (quando rientra) */
-    if(vc.fv===true||vc.fv===false){
-      if(vc.fv===true&&pVm!==true)say('VMG bassa','vmgb',60000);
-      else if(vc.fv===false&&pVm===true)say('VMG target','vmgt',60000);
-      pVm=vc.fv;
-    }
-    /* rotazione del vento (freccia verde = destra, rossa = sinistra), solo con almeno 3 gradi */
-    var wl=window.VMG_wl||{},rs=wl.side;
-    if(typeof rs==='number'&&isFinite(rs)){
-      var rv=Math.round(Math.abs(rs));
-      if(rv>=3){if(Math.abs(rs-pRot)>=3||(rs>0)!==(pRot>0)){say((rs>0?'Destra ':'Sinistra ')+rv+' gradi','rot',30000);pRot=rs;}}
-      else pRot=0;
-    }
-    /* oltre la layline */
+    /* nuovo punto vero: aggiorno dopo ~1,5 s, quando il verdetto si è ricalcolato */
+    var nA=window.VMG_nAll;
+    if(typeof nA==='number'){if(lastN!==null&&nA>lastN)pendAt=Date.now()+1500;lastN=nA;}
+    if(pendAt&&Date.now()>=pendAt){pendAt=0;announce();}
+    /* il verdetto diventa VIRA/STRAMBA fuori da un punto nuovo (es. dopo una modifica a mano): avviso subito, senza aspettare il punto dopo */
+    var vtn=vc.t;
+    if((vtn==='VIRA'||vtn==='STRAMBA')&&pVt!==vtn&&!pendAt){var sec0=parseTra(vc.vt);say(((vtn==='STRAMBA'||poppa)?'Strambata ':'Vira ')+(vc.s==='LAYLINE'?'layline':'strategia')+' '+ref(sec0==null?0:sec0),'vnow',8000,true);}
+    pVt=vtn;
+    /* eventi immediati (non legati ai punti): layline superata, cambio fase, poppa direzione, boa trovata */
     var over=/OLTRE LA LAYLINE/.test(vc.vt||'')||(!poppa&&typeof window.VMG_nearD==='number'&&window.VMG_nearD<0);
     if(over&&!pOver)say('Oltre la layline','over',30000);
     pOver=over;
     if(typeof fase==='number'){
-      if(pFase!==null&&fase!==pFase){sLay={};sBoa={};}
       if(pFase!==null&&fase>pFase){if(fase===1)say('Boa uno',null,0);else if(fase===2)say('Gate',null,0);}
-      /* poppa: direzione (vento + 180) e aggiornamento ogni 10 gradi */
       if(poppa){
         var wv=parseFloat((document.getElementById('val-wind')||{}).textContent);
         if(isFinite(wv)){
@@ -3964,19 +4120,6 @@ function tick(){
         }
       }else{pPop=null;pPopFase=null;}
       pFase=fase;
-      /* layline: da 2 minuti prima */
-      var ls=(vc.ls!=null)?vc.ls:window.VMG_laySec;
-      if(typeof ls==='number'&&isFinite(ls)&&ls>0&&!isV){
-        if(ls>150)sLay={};
-        else{var TH=[10,30,60,120];for(var i=0;i<TH.length;i++){var th=TH[i];if(ls<=th){if(!sLay[th]){for(var j=i;j<TH.length;j++)sLay[TH[j]]=1;say(act+' layline a '+LAB[th],null,0);}break;}}}
-      }else if(!(typeof ls==='number'&&ls>0))sLay={};
-      /* boa / gate: da 2 minuti prima (scia fucsia, altrimenti stima) */
-      var T=null;try{T=window.VMG_simTimes?window.VMG_simTimes():null;}catch(e){}
-      var tb=(T&&typeof T.boa==='number'&&isFinite(T.boa))?T.boa:((typeof window.VMG_eta==='number'&&window.VMG_eta>0)?window.VMG_eta:null);
-      if(tb!=null&&tb>0){
-        if(tb>150)sBoa={};
-        else{var TB=[60,120];for(var k=0;k<TB.length;k++){var tt=TB[k];if(tb<=tt){if(!sBoa[tt]){for(var l=k;l<TB.length;l++)sBoa[TB[l]]=1;say((poppa?'Gate ':'Boa ')+LAB[tt],null,0);}break;}}}
-      }
       var ba=document.getElementById('btn-auto'),as=ba?(ba.getAttribute('data-st')||''):'';
       if(as==='cand'&&pAuto!=='cand')say(fase%2===0?'Boa trovata':'Gate trovato','cand',4000);
       pAuto=as;
@@ -3984,5 +4127,47 @@ function tick(){
   }catch(e){}
 }
 setInterval(tick,500);
+})();
+</script>
+
+<style>
+#dx-ov{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;font-family:system-ui,sans-serif}
+#dx-ov .dx-card{background:#0a1216;border:3px solid #E0F000;border-radius:14px;padding:16px;max-width:420px;width:100%;box-sizing:border-box;text-align:center;color:#fff}
+#dx-ov .dx-t{font-size:1.25rem;font-weight:800;letter-spacing:.03em;margin:0 0 6px}
+#dx-ov .dx-s{font-size:.95rem;opacity:.85;margin:0 0 14px;min-height:1.2em}
+#dx-ov .dx-r{display:flex;gap:10px}
+#dx-ov button{flex:1;min-height:56px;border-radius:10px;font:800 1.1rem system-ui,sans-serif;letter-spacing:.04em;border:3px solid;cursor:pointer;touch-action:manipulation}
+#dx-ov .dx-y{background:#39FF14;border-color:#00C800;color:#000}
+#dx-ov .dx-n{background:#1c2c34;border-color:#2c4650;color:#fff}
+</style>
+<script>
+/* DATA: un tocco apre il pannello come prima; doppio tocco chiede se esportare i dati (stesso file di ESPORTA DATI) */
+(function(){
+var b=document.getElementById('btn-manual');if(!b)return;
+var lastT=0,bypass=false,ov=null;
+function close(){if(ov){ov.remove();ov=null;}}
+function ask(){
+  close();ov=document.createElement('div');ov.id='dx-ov';
+  ov.innerHTML='<div class="dx-card" role="dialog" aria-label="Esporta dati"><p class="dx-t">ESPORTARE I DATI?</p><p class="dx-s">Salva il file .json nei download</p><div class="dx-r"><button type="button" class="dx-y">ESPORTA</button><button type="button" class="dx-n">ANNULLA</button></div></div>';
+  document.body.appendChild(ov);
+  ov.querySelector('.dx-n').onclick=close;
+  ov.addEventListener('click',function(e){if(e.target===ov)close();});
+  ov.querySelector('.dx-y').onclick=function(){
+    var m=ov.querySelector('.dx-s'),ok=false;
+    try{var bl=new Blob([window.VMG_EXPORT()],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='vmg-dati-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.json';document.body.appendChild(a);a.click();a.remove();ok=true;}catch(e){}
+    m.textContent=ok?'COPIA SALVATA NEI DOWNLOAD':'ESPORTAZIONE NON RIUSCITA';
+    setTimeout(close,ok?2200:3500);
+  };
+}
+b.addEventListener('click',function(e){
+  if(bypass)return;
+  var n=Date.now();
+  if(n-lastT<350){   /* secondo tocco: niente pannello, e rimetto com'era dopo il primo */
+    lastT=0;e.stopImmediatePropagation();e.preventDefault();
+    bypass=true;try{b.click();}catch(x){}bypass=false;
+    ask();return;
+  }
+  lastT=n;
+},true);
 })();
 </script>
