@@ -4254,10 +4254,11 @@ window.VMG_gono=function(){
   E('line',{x1:q0[0],y1:q0[1],x2:q1[0],y2:q1[1],stroke:'#fff','stroke-width':1.6*F});E('line',{x1:q0[0],y1:q0[1],x2:q1[0],y2:q1[1],style:'stroke:var(--fg)','stroke-width':.8*F});}
  /* triangoli del vento fuori dalla ghiera (oltre l'arco), distanziati */
  {var ord=triInfo.slice().sort(function(a,b){return a.ang-b.ang;}),pos=[],prev=-1e9,m0=0,m1=0;
-  ord.forEach(function(ti){var p=Math.max(ti.ang,prev+3.8);pos.push(p);prev=p;m0+=ti.ang;m1+=p;});
+  var apx=(HIST.length?26:2)*F,sep=Math.max(3.8,(44*F)/(Rb+apx+20*F)*180/Math.PI);  /* frecce +80%: apice sul bordo dell'arco (o della ghiera se l'arco non c'e'), distanza angolare adeguata alla nuova larghezza */
+  ord.forEach(function(ti){var p=Math.max(ti.ang,prev+sep);pos.push(p);prev=p;m0+=ti.ang;m1+=p;});
   var off=ord.length?(m0-m1)/ord.length:0;
-  ord.forEach(function(ti,ix){var t=pos[ix]+off,P=ptr(rout(t)+30*F,t),cl=ti.cls==='bg-wind-head'?'#1D6FE8':(ti.cls==='svg-shift-y'?'#FFD400':(ti.cls==='svg-shift-g'?'#39B54A':'#E8192C'));
-   E('polygon',{points:'0,0 '+(-11*F)+','+(-22*F)+' '+(11*F)+','+(-22*F),transform:'translate('+P[0]+' '+P[1]+') rotate('+t+')',fill:cl,stroke:'#fff','stroke-width':.8*F});});}
+  ord.forEach(function(ti,ix){var t=pos[ix]+off,P=ptr(rout(t)+apx,t),cl=ti.cls==='bg-wind-head'?'#1D6FE8':(ti.cls==='svg-shift-y'?'#FFD400':(ti.cls==='svg-shift-g'?'#39B54A':'#E8192C'));
+   E('polygon',{points:'0,0 '+(-20*F)+','+(-40*F)+' '+(20*F)+','+(-40*F),transform:'translate('+P[0]+' '+P[1]+') rotate('+t+')',fill:cl,stroke:'#fff','stroke-width':.8*F});});}
  /* prua (COG medio): triangolo azzurro fuori dalla ghiera */
  if(typeof sh.cog==='number'&&isFinite(sh.cog)){var ht=sh.cog-mcRef,Pp=ptr(rout(ht)+2*F,ht);
   E('polygon',{points:'0,0 '+(-10*F)+','+(-22*F)+' '+(10*F)+','+(-22*F),transform:'translate('+Pp[0]+' '+Pp[1]+') rotate('+ht+')',fill:'#00B3FF',stroke:'#fff','stroke-width':.8*F});}
