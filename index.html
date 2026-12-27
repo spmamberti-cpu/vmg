@@ -997,7 +997,7 @@ body { padding-block: 4px 0; }
     }
     g += seg(317.5, 317.5, 503.5, 317.5);
     g += seg(317.4, 876.4, 503.6, 876.4);
-    g += '<g transform="rotate(' + (delta || 0).toFixed(1) + ' 410.5 317.5)"><polygon class="bg-wind-head" points="386,252 435,252 410.5,298"/></g>';
+    g += '<g transform="rotate(' + (delta || 0).toFixed(1) + ' 410.5 317.5)"><polygon class="bg-wind-head" points="386,298 435,298 410.5,252"/></g>';
     return g;
   }
 
@@ -1429,7 +1429,7 @@ body { padding-block: 4px 0; }
     if (hasShift) {
       if (Math.abs(sdt) >= 1) {
         var sr = rad(sdt), ro = Rp - 14 * fs;
-        s += '<polygon class="' + ((wtrRot !== 0 ? wtrRot > 0 : sdt > 0) ? 'svg-shift-g' : 'svg-shift-r') + '" points="0,' + f(27) + ' ' + f(-12) + ',0 ' + f(12) + ',0" transform="translate(' + (fc.x + ro * Math.sin(sr)).toFixed(1) + ' ' + (fc.y - ro * Math.cos(sr)).toFixed(1) + ') rotate(' + sdt.toFixed(1) + ')"/>';
+        s += '<polygon class="' + ((wtrRot !== 0 ? wtrRot > 0 : sdt > 0) ? 'svg-shift-g' : 'svg-shift-r') + '" points="0,0 ' + f(-12) + ',' + f(27) + ' ' + f(12) + ',' + f(27) + '" transform="translate(' + (fc.x + ro * Math.sin(sr)).toFixed(1) + ' ' + (fc.y - ro * Math.cos(sr)).toFixed(1) + ') rotate(' + sdt.toFixed(1) + ')"/>';
       }
     }
 
@@ -1438,7 +1438,7 @@ body { padding-block: 4px 0; }
     if ((hrp.length > 1 && (windStored != null || est != null)) || verbac) {
       var am = verbac + meanDir(wind, windSamples(hrp, hfH, true));   // direzione media, gradi bussola
       var ad = ((am - wind + 540) % 360) - 180, ar = rad(ad), ao = Rp - 44 * fs;
-      s += '<polygon class="svg-shift-y" points="0,' + f(27) + ' ' + f(-12) + ',0 ' + f(12) + ',0" transform="translate(' + (fc.x + ao * Math.sin(ar)).toFixed(1) + ' ' + (fc.y - ao * Math.cos(ar)).toFixed(1) + ') rotate(' + ad.toFixed(1) + ')"/>';
+      s += '<polygon class="svg-shift-y" points="0,0 ' + f(-12) + ',' + f(27) + ' ' + f(12) + ',' + f(27) + '" transform="translate(' + (fc.x + ao * Math.sin(ar)).toFixed(1) + ' ' + (fc.y - ao * Math.cos(ar)).toFixed(1) + ') rotate(' + ad.toFixed(1) + ')"/>';
       yelPt = { x: fc.x + ao * Math.sin(ar) - f(18) * Math.sin(ar), y: fc.y - ao * Math.cos(ar) + f(18) * Math.cos(ar) };
     }
 
