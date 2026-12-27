@@ -4185,6 +4185,8 @@ b.addEventListener('click',function(e){
    Con lo zoom Z (livelli 2..7) o se la ghiera non e' tutta visibile resta il goniometro originale. */
 (function(){
 var K=1.30,NS='http://www.w3.org/2000/svg',HIST=[],lastPush=0,lastU='';
+/* colore della ghiera: indaco, diverso da rosso/verde/blu/giallo/arancio/fucsia/limone/viola/ciano gia' usati */
+(function(){try{var st=document.createElement('style');st.textContent=':root{--gonoc:#4a44d8}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--gonoc:#b9b5ff}}:root[data-theme="dark"]{--gonoc:#b9b5ff}';document.head.appendChild(st);}catch(e){}})();
 window.VMG_gono=function(){
  var svg=document.querySelector('#plot svg');if(!svg)return;
  var zb=document.getElementById('btn-zoom'),zl=zb?parseInt(zb.getAttribute('data-z')||'0',10):0;if(zl>=2)return;
@@ -4225,7 +4227,7 @@ window.VMG_gono=function(){
  [[0,'#fff'],[Math.max(0,(Rb-150*F)/Rb),'#fff'],[Math.max(0,(Rb-70*F)/Rb),'#555'],[Math.max(0,(Rb-25*F)/Rb),'#2a2a2a'],[1,'#222']].forEach(function(z){var st=document.createElementNS(NS,'stop');st.setAttribute('offset',z[0]);st.setAttribute('stop-color',z[1]);rgd.appendChild(st);});
  var mk=document.createElementNS(NS,'mask');mk.setAttribute('id','gonoMk');mk.setAttribute('maskUnits','userSpaceOnUse');mk.setAttribute('x',v0.x-50);mk.setAttribute('y',v0.y-50);mk.setAttribute('width',v1.x-v0.x+100);mk.setAttribute('height',v1.y-v0.y+100);
  var mr=document.createElementNS(NS,'rect');mr.setAttribute('x',v0.x-50);mr.setAttribute('y',v0.y-50);mr.setAttribute('width',v1.x-v0.x+100);mr.setAttribute('height',v1.y-v0.y+100);mr.setAttribute('fill','url(#gonoMg)');mk.appendChild(mr);dfs.appendChild(rgd);dfs.appendChild(mk);
- var outer=document.createElementNS(NS,'g');outer.setAttribute('mask','url(#gonoMk)');outer.appendChild(wrap);svg.appendChild(outer);
+ var outer=document.createElementNS(NS,'g');/* REM: nessuna sfumatura su campo e mappa (richiesta utente): la maschera non si applica */outer.appendChild(wrap);svg.appendChild(outer);
  var dyB=barG?((cy+rout(180)+10*F)-barY):0;
  [barG,scie].forEach(function(e){if(!e)return;var gg=document.createElementNS(NS,'g');gg.setAttribute('transform','translate(0 '+(dyB+(e===scie?16*F:0))+')');svg.appendChild(gg);gg.appendChild(e);});
  /* le linee del campo arrivano fino al goniometro */
@@ -4234,11 +4236,11 @@ window.VMG_gono=function(){
  var g=document.createElementNS(NS,'g');g.setAttribute('class','gono');svg.appendChild(g);
  function E(n,a,tx){var e=document.createElementNS(NS,n);for(var q in a)e.setAttribute(q,a[q]);if(tx!=null)e.textContent=tx;g.appendChild(e);return e;}
  function poly(f,t0,t1,st){var d='';for(var t=t0;t<=t1+1e-9;t+=st)d+=(d?'L':'M')+ptr(f(t),t).map(function(v){return v.toFixed(1);}).join(' ');return d;}
- E('path',{d:poly(rout,0,360,1)+'Z',fill:'none',style:'stroke:var(--fg)','stroke-width':1.6*F,opacity:.55,'stroke-linejoin':'round'});
+ E('path',{d:poly(rout,0,360,1)+'Z',fill:'none',style:'stroke:var(--gonoc)','stroke-width':2.2*F,opacity:1,'stroke-linejoin':'round'});
  for(var a=0;a<360;a+=5){var mj=a%30===0,md=a%10===0,Ln=(mj?18:(md?11:6))*F,t2=a-mcRef,R=rout(t2),p0=ptr(R,t2),p1=ptr(R-Ln,t2);
-  E('line',{x1:p0[0],y1:p0[1],x2:p1[0],y2:p1[1],style:'stroke:var(--fg)','stroke-width':(mj?3:(md?1.7:1))*F,'stroke-linecap':'round',opacity:mj?1:.75});}
+  E('line',{x1:p0[0],y1:p0[1],x2:p1[0],y2:p1[1],style:'stroke:var(--gonoc)','stroke-width':(mj?3.4:(md?2:1.2))*F,'stroke-linecap':'round',opacity:mj?1:.9});}
  for(var a2=0;a2<360;a2+=10){var mj2=a2%30===0,t3=a2-mcRef,fl=flat(t3),fz=(mj2?26:16)*F,of=(mj2?38:28)*F,qq=ptr(rout(t3)-of,t3);
-  E('text',{x:qq[0],y:qq[1],'text-anchor':'middle','dominant-baseline':'central','font-size':fz,'font-weight':mj2?800:600,style:'fill:var(--fg)',opacity:mj2?1:.7,'font-family':'system-ui,Segoe UI,Roboto,sans-serif'},('00'+a2).slice(-3));}
+  E('text',{x:qq[0],y:qq[1],'text-anchor':'middle','dominant-baseline':'central','font-size':fz,'font-weight':mj2?800:600,style:'fill:var(--gonoc)',opacity:mj2?1:.9,'font-family':'system-ui,Segoe UI,Roboto,sans-serif'},('00'+a2).slice(-3));}
  [[-3,'#e8192c'],[3,'#1fa800']].forEach(function(z){var za=AX+z[0],p0=ptr(rout(za),za),p1=ptr(rout(za)-22*F,za);E('line',{x1:p0[0],y1:p0[1],x2:p1[0],y2:p1[1],stroke:z[1],'stroke-width':1.1*F,'stroke-linecap':'round'});});
  /* arco pieno BUONO/SCARSO: oscillazione degli ultimi 10 minuti (bolina, gradi) */
  var sh=window.VMG_shift||{},now=Date.now();
