@@ -4184,12 +4184,12 @@ b.addEventListener('click',function(e){
    - tacche sottili -3 / +3; triangolo azzurro = prua; scala e scritta delle scie ferme sotto la ghiera
    Con lo zoom Z (livelli 2..7) o se la ghiera non e' tutta visibile resta il goniometro originale. */
 (function(){
-var K=1.30,NS='http://www.w3.org/2000/svg',HIST=[],lastPush=0,lastU='';
+var KK=1.30,NS='http://www.w3.org/2000/svg',HIST=[],lastPush=0,lastU='';
 /* colore della ghiera: indaco, diverso da rosso/verde/blu/giallo/arancio/fucsia/limone/viola/ciano gia' usati */
-(function(){try{var st=document.createElement('style');st.textContent=':root{--gonoc:#4a44d8}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--gonoc:#b9b5ff}}:root[data-theme="dark"]{--gonoc:#b9b5ff}';document.head.appendChild(st);}catch(e){}})();
+(function(){try{var st=document.createElement('style');st.textContent=':root{--gonoc:#4a44d8}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--gonoc:#e4dfff}}:root[data-theme="dark"]{--gonoc:#e4dfff}';document.head.appendChild(st);}catch(e){}})();
 window.VMG_gono=function(){
  var svg=document.querySelector('#plot svg');if(!svg)return;
- var zb=document.getElementById('btn-zoom'),zl=zb?parseInt(zb.getAttribute('data-z')||'0',10):0;if(zl>=2)return;
+ var zb=document.getElementById('btn-zoom'),zl=zb?parseInt(zb.getAttribute('data-z')||'0',10):0;var ZM=(zl>=2);   /* ZM: con lo zoom la ghiera tonda resta, disegnata intorno alla vista (centro = barca), il campo zoomato sta dentro */
  var ticks=[].slice.call(svg.querySelectorAll('.svg-tick,.svg-tick5')),nums=[].slice.call(svg.querySelectorAll('.svg-num'));if(!ticks.length||!nums.length)return;
  var sx=0,sy=0;ticks.forEach(function(t){sx+=+t.getAttribute('x2');sy+=+t.getAttribute('y2');});
  var cx=sx/ticks.length,cy=sy/ticks.length,Rp=0;ticks.forEach(function(t){Rp+=Math.hypot(t.getAttribute('x2')-cx,t.getAttribute('y2')-cy);});Rp/=ticks.length;
@@ -4199,13 +4199,17 @@ window.VMG_gono=function(){
  var ctm=svg.getScreenCTM();if(!ctm)return;var inv=ctm.inverse(),sr=svg.getBoundingClientRect();
  var v0=new DOMPoint(sr.left,sr.top).matrixTransform(inv),v1=new DOMPoint(sr.right,sr.bottom).matrixTransform(inv);
  var rx=Math.min(cx-v0.x,v1.x-cx)-3*F,ry=Math.min(cy-v0.y,v1.y-cy)-3*F;
- if(rx<Rp*1.05||ry<Rp*1.05)return;   /* ghiera non tutta visibile: lascio l'originale */
+ var UU=78*F;   /* ingombro sopra la ghiera: arco + frecce */
+ var BB=100*F;   /* ingombro sotto la ghiera: scala e scritta */
+ if(ZM){cx=(v0.x+v1.x)/2;cy=(v0.y+v1.y)/2+(UU-BB)/2;rx=(v1.x-v0.x)/2-3*F;}
+ else if(rx<Rp*1.05||ry<Rp*1.05)return;   /* ghiera non tutta visibile: lascio l'originale */
  var sq=['tack-l','tack-r','tack-lb','tack-rb'].map(function(id){var e=document.getElementById(id);if(!e||getComputedStyle(e).display==='none')return null;var r=e.getBoundingClientRect();if(!r.width)return null;
   var a=new DOMPoint(r.left,r.top).matrixTransform(inv),b=new DOMPoint(r.right,r.bottom).matrixTransform(inv);
   return {x0:Math.min(a.x,b.x)-3*F,x1:Math.max(a.x,b.x)+3*F,y0:Math.min(a.y,b.y)-3*F,y1:Math.max(a.y,b.y)+3*F};}).filter(Boolean);
  function ptr(r,t){return [cx+r*Math.sin(t*Math.PI/180),cy-r*Math.cos(t*Math.PI/180)];}
  /* ghiera tonda: raggio massimo che sta nel riquadro, con spazio sopra per arco e frecce esterni */
- var Rb=Math.min(rx,Math.max(ry-80*F,Rp+50*F));
+ var Rb=Math.max(60*F,Math.min(rx,((v1.y-v0.y)-UU-BB)/2-6*F));   /* sopra 78F (arco+frecce), sotto 100F (scala+scritta): ghiera sempre intera nel riquadro */
+ var K=ZM?1:KK;
  function rout(){return Rb;}
  function flat(){return false;}
  /* triangoli del vento: prendo angolo (e rotazione MC del gruppo) poi li ridisegno sulla ghiera */
@@ -4231,16 +4235,16 @@ window.VMG_gono=function(){
  var dyB=barG?((cy+rout(180)+10*F)-barY):0;
  [barG,scie].forEach(function(e){if(!e)return;var gg=document.createElementNS(NS,'g');gg.setAttribute('transform','translate(0 '+(dyB+(e===scie?16*F:0))+')');svg.appendChild(gg);gg.appendChild(e);});
  /* le linee del campo arrivano fino al goniometro */
- var pcp=svg.querySelector('#pc');if(pcp){var dd='';for(var t=0;t<360;t++){var q=ptr(rout(t)-3*F,t),L=[cx+(q[0]-cx)/K,cy+(q[1]-cy)/K];dd+=(dd?'L':'M')+L[0].toFixed(1)+' '+L[1].toFixed(1);}pcp.innerHTML='<path d="'+dd+'Z"/>';}
- [].slice.call(svg.querySelectorAll('line.svg-extend')).forEach(function(l){var yl=+l.getAttribute('y1'),dy=K*(yl-cy),half=Math.min(Math.sqrt(Math.max(0,Rb*Rb-dy*dy)),rx)-4*F;l.setAttribute('x1',(cx-half/K).toFixed(1));l.setAttribute('x2',(cx+half/K).toFixed(1));});
+ var pcp=svg.querySelector('#pc');if(pcp&&!ZM){var dd='';for(var t=0;t<360;t++){var q=ptr(rout(t)-3*F,t),L=[cx+(q[0]-cx)/K,cy+(q[1]-cy)/K];dd+=(dd?'L':'M')+L[0].toFixed(1)+' '+L[1].toFixed(1);}pcp.innerHTML='<path d="'+dd+'Z"/>';}
+ (ZM?[]:[].slice.call(svg.querySelectorAll('line.svg-extend'))).forEach(function(l){var yl=+l.getAttribute('y1'),dy=K*(yl-cy),half=Math.min(Math.sqrt(Math.max(0,Rb*Rb-dy*dy)),rx)-4*F;l.setAttribute('x1',(cx-half/K).toFixed(1));l.setAttribute('x2',(cx+half/K).toFixed(1));});
  var g=document.createElementNS(NS,'g');g.setAttribute('class','gono');svg.appendChild(g);
  function E(n,a,tx){var e=document.createElementNS(NS,n);for(var q in a)e.setAttribute(q,a[q]);if(tx!=null)e.textContent=tx;g.appendChild(e);return e;}
  function poly(f,t0,t1,st){var d='';for(var t=t0;t<=t1+1e-9;t+=st)d+=(d?'L':'M')+ptr(f(t),t).map(function(v){return v.toFixed(1);}).join(' ');return d;}
- E('path',{d:poly(rout,0,360,1)+'Z',fill:'none',style:'stroke:var(--gonoc)','stroke-width':2.2*F,opacity:1,'stroke-linejoin':'round'});
+ E('path',{d:poly(rout,0,360,1)+'Z',fill:'none',style:'stroke:var(--gonoc)','stroke-width':3*F,opacity:1,'stroke-linejoin':'round'});
  for(var a=0;a<360;a+=5){var mj=a%30===0,md=a%10===0,Ln=(mj?18:(md?11:6))*F,t2=a-mcRef,R=rout(t2),p0=ptr(R,t2),p1=ptr(R-Ln,t2);
-  E('line',{x1:p0[0],y1:p0[1],x2:p1[0],y2:p1[1],style:'stroke:var(--gonoc)','stroke-width':(mj?3.4:(md?2:1.2))*F,'stroke-linecap':'round',opacity:mj?1:.9});}
+  E('line',{x1:p0[0],y1:p0[1],x2:p1[0],y2:p1[1],style:'stroke:var(--gonoc)','stroke-width':(mj?4.4:(md?2.6:1.6))*F,'stroke-linecap':'round',opacity:1});}
  for(var a2=0;a2<360;a2+=10){var mj2=a2%30===0,t3=a2-mcRef,fl=flat(t3),fz=(mj2?26:16)*F,of=(mj2?38:28)*F,qq=ptr(rout(t3)-of,t3);
-  E('text',{x:qq[0],y:qq[1],'text-anchor':'middle','dominant-baseline':'central','font-size':fz,'font-weight':mj2?800:600,style:'fill:var(--gonoc)',opacity:mj2?1:.9,'font-family':'system-ui,Segoe UI,Roboto,sans-serif'},('00'+a2).slice(-3));}
+  E('text',{x:qq[0],y:qq[1],'text-anchor':'middle','dominant-baseline':'central','font-size':fz,'font-weight':mj2?900:700,style:'fill:var(--gonoc)',opacity:1,'font-family':'system-ui,Segoe UI,Roboto,sans-serif'},('00'+a2).slice(-3));}
  [[-3,'#e8192c'],[3,'#1fa800']].forEach(function(z){var za=AX+z[0],p0=ptr(rout(za),za),p1=ptr(rout(za)-22*F,za);E('line',{x1:p0[0],y1:p0[1],x2:p1[0],y2:p1[1],stroke:z[1],'stroke-width':1.1*F,'stroke-linecap':'round'});});
  /* arco pieno BUONO/SCARSO: oscillazione degli ultimi 10 minuti (bolina, gradi) */
  var sh=window.VMG_shift||{},now=Date.now();
@@ -4263,7 +4267,7 @@ window.VMG_gono=function(){
  if(typeof sh.cog==='number'&&isFinite(sh.cog)){var ht=sh.cog-mcRef,Pp=ptr(rout(ht)+2*F,ht);
   E('polygon',{points:'0,0 '+(-10*F)+','+(-22*F)+' '+(10*F)+','+(-22*F),transform:'translate('+Pp[0]+' '+Pp[1]+') rotate('+ht+')',fill:'#00B3FF',stroke:'#fff','stroke-width':.8*F});}
  /* tutto l'insieme (ghiera, frecce, scala) centrato nel riquadro */
- {var dyC=((v0.y+v1.y)/2)-(cy+((100*F)-(54*F))/2)+0.075*(v1.y-v0.y);if(isFinite(dyC)&&Math.abs(dyC)<400){var mst=document.createElementNS(NS,'g');mst.setAttribute('transform','translate(0 '+dyC.toFixed(1)+')');
+ if(!ZM){var dyC=((v0.y+v1.y)/2)-(cy+((100*F)-(78*F))/2);   /* centrato (niente piu' spostamento verso il basso) */if(isFinite(dyC)&&Math.abs(dyC)<400){var mst=document.createElementNS(NS,'g');mst.setAttribute('transform','translate(0 '+dyC.toFixed(1)+')');
   [].slice.call(svg.childNodes).forEach(function(n){if(n.nodeName!=='defs')mst.appendChild(n);});svg.appendChild(mst);}}
 };
 try{if(window.VMG_render)window.VMG_render();}catch(e){}
