@@ -276,10 +276,10 @@ input[type="number"], .mono { font-family: var(--font-data); }
 .tack-b { top: auto; bottom: 6px; }   /* poppa: lati scambiati; il testo ora e' dritto */
 .tack-b.tack-l { left: auto; right: 6px; }
 .tack-b.tack-r { right: auto; left: 6px; }
-.tack-b.tack-l { background: color-mix(in srgb, #FF1F3A 66%, var(--surface)); border-color: #FF3B50; }
-.tack-b.tack-r { background: color-mix(in srgb, var(--d-green) 38%, var(--surface)); border-color: color-mix(in srgb, var(--d-green) 70%, var(--surface)); }
-.tack-l { left: 6px; background: color-mix(in srgb, #FF1F3A 66%, var(--surface)); border: 1px solid #FF3B50; }
-.tack-r { right: 6px; background: color-mix(in srgb, var(--d-green) 38%, var(--surface)); border: 1px solid color-mix(in srgb, var(--d-green) 70%, var(--surface)); }
+.tack-b.tack-l { background: color-mix(in srgb, var(--d-green) 38%, var(--surface)); border-color: color-mix(in srgb, var(--d-green) 70%, var(--surface)); }   /* REM poppa: colore per mura, non per posizione: SX (341) verde a destra */
+.tack-b.tack-r { background: color-mix(in srgb, #FF1F3A 66%, var(--surface)); border-color: #FF3B50; }   /* REM poppa: DX (021, mura a dritta) rosso a sinistra */
+.tack-l { left: 6px; background: color-mix(in srgb, var(--d-green) 38%, var(--surface)); border: 1px solid color-mix(in srgb, var(--d-green) 70%, var(--surface)); }   /* REM campo bolina: colori invertiti su richiesta, DX (sinistra) verde */
+.tack-r { right: 6px; background: color-mix(in srgb, #FF1F3A 66%, var(--surface)); border: 1px solid #FF3B50; }   /* SX (destra) rosso */
 .plot svg { display: block; width: 100%; height: auto; max-width: 100%; }
 .legend { list-style: none; margin: -6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.8rem; color: var(--muted); }
 .legend li { display: inline-flex; align-items: center; gap: 7px; }
@@ -992,8 +992,7 @@ body { padding-block: 4px 0; }
     for (var li2 = 0; li2 < 4; li2++) {
             // stesse coordinate sui lati bassi, in carattere normale (non grassetto)
       var pl2 = ptL(s0 + DL * (li2 - 2 + 0.5), c0 + 2 * DL + 20), pn2 = ptL(s0 + 2 * DL + 20, c0 + DL * (li2 - 2 + 0.5));
-      g += '<text class="bg-zone-t" style="font-size:32px;font-weight:500" text-anchor="middle" dominant-baseline="central" x="' + pl2.x.toFixed(1) + '" y="' + pl2.y.toFixed(1) + '">' + 'ABCD'.charAt(li2) + '</text>';
-      g += '<text class="bg-zone-t" style="font-size:32px;font-weight:500" text-anchor="middle" dominant-baseline="central" x="' + pn2.x.toFixed(1) + '" y="' + pn2.y.toFixed(1) + '">' + (li2 + 1) + '</text>';
+      // REM: lettere A-D e numeri 1-4 tolte dal campo su richiesta (restano i nomi delle celle nei testi e nella voce)
     }
     g += seg(317.5, 317.5, 503.5, 317.5);
     g += seg(317.4, 876.4, 503.6, 876.4);
@@ -1299,9 +1298,9 @@ body { padding-block: 4px 0; }
     (function () {   // ZOOM manuale: finestra 3 volte piu' piccola, centrata sulla barca (ultimo punto)
       if (zoomMan < 2) return;   // fuori zoom o primo livello (1x): vista intera del campo
       var bt = rp.length ? rp[rp.length - 1] : (gm.comm ? { x: XC, y: YL } : null); if (!bt) return;
-      var win = vs / [1, 1.25, 2.5, 3.75, 5][zoomMan - 1], wm = win / k, bar;
+      var win = vs / [1, 1.25, 2.5, 3.75, 5, 7.5, 10][zoomMan - 1], wm = win / k, bar;
       if (wm >= 400) bar = 100; else { var b0 = wm / 4, p0 = Math.pow(10, Math.floor(Math.log10(b0))), m0 = b0 / p0; bar = (m0 >= 5 ? 5 : m0 >= 2 ? 2 : 1) * p0; }
-      zm = { H: wm / 2, bar: bar, dx: 0, dy: 0 }; vs = win; vx = bt.x - vs / 2; vy = bt.y - vs / 2; fs = vs / 800 * [1, 1.1, 1.25, 1.35, 1.45][zoomMan - 1];   // con lo zoom barche, boe, cerchi e numeri restano grandi (piu' del normale)
+      zm = { H: wm / 2, bar: bar, dx: 0, dy: 0 }; vs = win; vx = bt.x - vs / 2; vy = bt.y - vs / 2; fs = vs / 800 * [1, 1.1, 1.25, 1.35, 1.45, 1.55, 1.65][zoomMan - 1];   // con lo zoom barche, boe, cerchi e numeri restano grandi (piu' del normale)
     })();
     var f = function (n) { return (n * fs).toFixed(1); };
 
@@ -1966,6 +1965,7 @@ body { padding-block: 4px 0; }
     });
     $('plot').innerHTML = buildSvg();
     mapApply();
+    try { if (window.VMG_gono) window.VMG_gono(); } catch (e) {}   // goniometro grande con arco BUONO/SCARSO e campo ingrandito (solo grafica, vedi blocco GONIO in fondo)
     (function () {   // pulsanti BOA 1 e CANCELLO: verde = coordinate memorizzate (gradi bussola dal centro linea)
       var s1 = startPoint(), mk = function (id, vid, m, empty) {
         var b = $(id), v = $(vid);
@@ -2805,7 +2805,10 @@ body { padding-block: 4px 0; }
   }
   $('btn-map').addEventListener('click', function () { mapOn = !mapOn; this.setAttribute('aria-pressed', mapOn ? 'true' : 'false'); render(); if (mapOn && !startPoint()) say('MAP: PRIMA CARICA BARCA O PIN (O UN PUNTO)'); });   // la mappa serve un punto di riferimento, non il GPS acceso
   $('btn-zoom').addEventListener('click', function () {
-    zoomMan = zoomMan >= 5 ? 1 : zoomMan + 1; clearTimeout(window.__zt); window.__zt = setTimeout(function () { zoomMan = 0; $('btn-zoom').setAttribute('aria-pressed', 'false'); $('btn-zoom').setAttribute('data-z', '0'); render(); }, 15000); $('btn-zoom').setAttribute('aria-pressed', zoomMan ? 'true' : 'false'); $('btn-zoom').setAttribute('data-z', String(zoomMan)); render();
+    // ogni tocco sale di un livello e la vista resta quella scelta (niente ritorno automatico ne' giro): due tocchi veloci (sotto 0,35 s) tornano alla vista intera
+    var nz = Date.now(), dbl = window.__zt0 && nz - window.__zt0 < 350; window.__zt0 = dbl ? 0 : nz;
+    if (dbl) zoomMan = 0; else zoomMan = Math.min(7, zoomMan + 1);   // livelli: 1x, 1,25x, 2,5x, 3,75x, 5x, 7,5x, 10x; dopo l'ultimo si resta a 10x, si torna a zero solo con il doppio tocco
+    $('btn-zoom').setAttribute('aria-pressed', zoomMan ? 'true' : 'false'); $('btn-zoom').setAttribute('data-z', String(zoomMan)); render();
   });
   $('btn-sim').addEventListener('click', function () {
     if (simOn) {   // secondo tocco: cancella la simulazione
@@ -3898,10 +3901,10 @@ function tgtCell(){
   function dd(a,b){return ((a-b+540)%360)-180;}
   var curSx=true;if(sx&&dx&&typeof sh.cog==='number')curSx=Math.abs(dd(sh.cog,+sx))<=Math.abs(dd(sh.cog,+dx));else if(sh.star!=null)curSx=!!sh.star;
   var oo=so==='BUONO'?'SCARSO':(so==='SCARSO'?'BUONO':so);
-  function sq(isCur,tg){var v=sok?sgn(isCur?sb:-sb):'';return {v:v,s:thr,nd:!sok,c:isCur?(so==='BUONO'?'g':(so==='SCARSO'?'r':'n')):(sok?'d':'n')};}   // si colora solo la mura su cui navighi: verde se BUONO, rosso se SCARSO; l'altra resta neutra e spenta
+  function sq(isCur,mc){var v=sok?sgn(isCur?sb:-sb):'';return {v:v,s:thr,nd:!sok,c:isCur?((so==='BUONO'||so==='SCARSO')?mc:'n'):(sok?'d':'n')};}   // REM colore per mura: DX (mura a dritta) rosso, SX (mura a sinistra) verde; BUONO/SCARSO si legge dal segno del valore   // si colora solo la mura su cui navighi: verde se BUONO, rosso se SCARSO; l'altra resta neutra e spenta
 
   var thr='\u22123 | +3'+(poppa?'%':'\u00B0');   // REM promemoria soglie BUONO/SCARSO al posto del trattino (poppa in %, bolina in gradi)
-  var qs=sq(curSx,sx),qd=sq(!curSx,dx);
+  var qs=sq(curSx,poppa?'g':'r'),qd=sq(!curSx,poppa?'r':'g');   // cella sinistra: DX in bolina (rosso), SX in poppa (verde)
   var bt=g('val-beat').replace(/\s*mn$/i,'')||'–';
   var regItems=reg.split(' · '),subs=[];   // indicazioni del verdetto come nella base (senza ripetere il regime, che ha la sua casella)
   var vs=vd.querySelectorAll('.vsub');for(var qi=0;qi<vs.length;qi++){vs[qi].textContent.split(' · ').forEach(function(t){t=t.replace(/\s+/g,' ').trim();if(t&&regItems.indexOf(t)<0&&subs.indexOf(t)<0)subs.push(t);});}
@@ -4169,5 +4172,97 @@ b.addEventListener('click',function(e){
   }
   lastT=n;
 },true);
+})();
+</script>
+
+<script>
+/* GONIO: nuova grafica del goniometro, solo disegno sopra il campo gia' costruito (nessun calcolo cambia).
+   - ghiera grande fino ai quadrati agli angoli; dove esce dal riquadro il contorno diventa lineare
+   - campo ingrandito del 40% (K), layline e linee del campo prolungate fino alla ghiera
+   - triangoli del vento (blu, giallo, verde/rosso) vicino alla ghiera
+   - arco pieno BUONO (verde) / SCARSO (rosso) fuori dalla ghiera: quanto ha oscillato il salto negli ultimi 10 minuti (solo bolina, in gradi)
+   - tacche sottili -3 / +3; triangolo azzurro = prua; scala e scritta delle scie ferme sotto la ghiera
+   Con lo zoom Z (livelli 2..7) o se la ghiera non e' tutta visibile resta il goniometro originale. */
+(function(){
+var K=1.30,NS='http://www.w3.org/2000/svg',HIST=[],lastPush=0,lastU='';
+window.VMG_gono=function(){
+ var svg=document.querySelector('#plot svg');if(!svg)return;
+ var zb=document.getElementById('btn-zoom'),zl=zb?parseInt(zb.getAttribute('data-z')||'0',10):0;if(zl>=2)return;
+ var ticks=[].slice.call(svg.querySelectorAll('.svg-tick,.svg-tick5')),nums=[].slice.call(svg.querySelectorAll('.svg-num'));if(!ticks.length||!nums.length)return;
+ var sx=0,sy=0;ticks.forEach(function(t){sx+=+t.getAttribute('x2');sy+=+t.getAttribute('y2');});
+ var cx=sx/ticks.length,cy=sy/ticks.length,Rp=0;ticks.forEach(function(t){Rp+=Math.hypot(t.getAttribute('x2')-cx,t.getAttribute('y2')-cy);});Rp/=ticks.length;
+ var n0=null;nums.forEach(function(n){if(n.textContent==='0')n0=n;});if(!n0)return;
+ var mcRef=-Math.atan2(+n0.getAttribute('x')-cx,-(+n0.getAttribute('y')-cy))*180/Math.PI;
+ var nd=Math.hypot(n0.getAttribute('x')-cx,n0.getAttribute('y')-cy),F=(nd-Rp)/33;if(!(F>0))return;
+ var ctm=svg.getScreenCTM();if(!ctm)return;var inv=ctm.inverse(),sr=svg.getBoundingClientRect();
+ var v0=new DOMPoint(sr.left,sr.top).matrixTransform(inv),v1=new DOMPoint(sr.right,sr.bottom).matrixTransform(inv);
+ var rx=Math.min(cx-v0.x,v1.x-cx)-3*F,ry=Math.min(cy-v0.y,v1.y-cy)-3*F;
+ if(rx<Rp*1.05||ry<Rp*1.05)return;   /* ghiera non tutta visibile: lascio l'originale */
+ var sq=['tack-l','tack-r','tack-lb','tack-rb'].map(function(id){var e=document.getElementById(id);if(!e||getComputedStyle(e).display==='none')return null;var r=e.getBoundingClientRect();if(!r.width)return null;
+  var a=new DOMPoint(r.left,r.top).matrixTransform(inv),b=new DOMPoint(r.right,r.bottom).matrixTransform(inv);
+  return {x0:Math.min(a.x,b.x)-3*F,x1:Math.max(a.x,b.x)+3*F,y0:Math.min(a.y,b.y)-3*F,y1:Math.max(a.y,b.y)+3*F};}).filter(Boolean);
+ function ptr(r,t){return [cx+r*Math.sin(t*Math.PI/180),cy-r*Math.cos(t*Math.PI/180)];}
+ /* ghiera tonda: raggio massimo che sta nel riquadro, con spazio sopra per arco e frecce esterni */
+ var Rb=Math.min(rx,Math.max(ry-80*F,Rp+50*F));
+ function rout(){return Rb;}
+ function flat(){return false;}
+ /* triangoli del vento: prendo angolo (e rotazione MC del gruppo) poi li ridisegno sulla ghiera */
+ var tri=[].slice.call(svg.querySelectorAll('polygon.bg-wind-head,polygon.svg-shift-g,polygon.svg-shift-r,polygon.svg-shift-y')),triInfo=tri.map(function(e){
+  var m=(e.getAttribute('transform')||'').match(/rotate\(([-\d.]+)\)/),ang=m?+m[1]:0,p=e.parentNode,pr=0;
+  if(p&&p!==svg){var pm=(p.getAttribute('transform')||'').match(/^rotate\(([-\d.]+)/);if(pm)pr=+pm[1];}
+  return {cls:e.getAttribute('class'),ang:ang+pr};});
+ var AX=0;triInfo.forEach(function(ti){if(ti.cls==='bg-wind-head')AX=ti.ang;});   /* asse del vento sullo schermo (con MC ruota) */
+ /* scala e scritta delle scie ferme */
+ var barG=null;[].slice.call(svg.querySelectorAll('g')).forEach(function(g){var r=g.firstElementChild;if(r&&r.tagName==='rect'&&r.getAttribute('class')==='svg-backing'&&/ m$/.test(g.textContent.trim()))barG=g;});
+ var scie=svg.querySelector('text.svg-sim-ct');
+ var barY=barG?(+((barG.getAttribute('transform')||'').match(/translate\([-\d.]+[ ,]([-\d.]+)/)||[0,0])[1]):0;
+ ticks.forEach(function(t){t.remove();});nums.forEach(function(n){n.remove();});tri.forEach(function(e){e.remove();});
+ var wrap=document.createElementNS(NS,'g');wrap.setAttribute('transform','translate('+cx+' '+cy+') scale('+K+') translate('+(-cx)+' '+(-cy)+')');
+ [].slice.call(svg.childNodes).forEach(function(n){if(n.nodeName!=='defs'&&n!==barG&&n!==scie)wrap.appendChild(n);});
+ /* il campo che si sovrappone alla ghiera passa in secondo piano: sfuma verso il bordo (maschera sul gruppo esterno, senza trasformazioni) */
+ var dfs=svg.querySelector('defs');if(!dfs){dfs=document.createElementNS(NS,'defs');svg.insertBefore(dfs,svg.firstChild);}
+ var rgd=document.createElementNS(NS,'radialGradient');rgd.setAttribute('id','gonoMg');rgd.setAttribute('gradientUnits','userSpaceOnUse');rgd.setAttribute('cx',cx);rgd.setAttribute('cy',cy);rgd.setAttribute('r',Rb);
+ [[0,'#fff'],[Math.max(0,(Rb-150*F)/Rb),'#fff'],[Math.max(0,(Rb-70*F)/Rb),'#555'],[Math.max(0,(Rb-25*F)/Rb),'#2a2a2a'],[1,'#222']].forEach(function(z){var st=document.createElementNS(NS,'stop');st.setAttribute('offset',z[0]);st.setAttribute('stop-color',z[1]);rgd.appendChild(st);});
+ var mk=document.createElementNS(NS,'mask');mk.setAttribute('id','gonoMk');mk.setAttribute('maskUnits','userSpaceOnUse');mk.setAttribute('x',v0.x-50);mk.setAttribute('y',v0.y-50);mk.setAttribute('width',v1.x-v0.x+100);mk.setAttribute('height',v1.y-v0.y+100);
+ var mr=document.createElementNS(NS,'rect');mr.setAttribute('x',v0.x-50);mr.setAttribute('y',v0.y-50);mr.setAttribute('width',v1.x-v0.x+100);mr.setAttribute('height',v1.y-v0.y+100);mr.setAttribute('fill','url(#gonoMg)');mk.appendChild(mr);dfs.appendChild(rgd);dfs.appendChild(mk);
+ var outer=document.createElementNS(NS,'g');outer.setAttribute('mask','url(#gonoMk)');outer.appendChild(wrap);svg.appendChild(outer);
+ var dyB=barG?((cy+rout(180)+10*F)-barY):0;
+ [barG,scie].forEach(function(e){if(!e)return;var gg=document.createElementNS(NS,'g');gg.setAttribute('transform','translate(0 '+(dyB+(e===scie?16*F:0))+')');svg.appendChild(gg);gg.appendChild(e);});
+ /* le linee del campo arrivano fino al goniometro */
+ var pcp=svg.querySelector('#pc');if(pcp){var dd='';for(var t=0;t<360;t++){var q=ptr(rout(t)-3*F,t),L=[cx+(q[0]-cx)/K,cy+(q[1]-cy)/K];dd+=(dd?'L':'M')+L[0].toFixed(1)+' '+L[1].toFixed(1);}pcp.innerHTML='<path d="'+dd+'Z"/>';}
+ [].slice.call(svg.querySelectorAll('line.svg-extend')).forEach(function(l){var yl=+l.getAttribute('y1'),dy=K*(yl-cy),half=Math.min(Math.sqrt(Math.max(0,Rb*Rb-dy*dy)),rx)-4*F;l.setAttribute('x1',(cx-half/K).toFixed(1));l.setAttribute('x2',(cx+half/K).toFixed(1));});
+ var g=document.createElementNS(NS,'g');g.setAttribute('class','gono');svg.appendChild(g);
+ function E(n,a,tx){var e=document.createElementNS(NS,n);for(var q in a)e.setAttribute(q,a[q]);if(tx!=null)e.textContent=tx;g.appendChild(e);return e;}
+ function poly(f,t0,t1,st){var d='';for(var t=t0;t<=t1+1e-9;t+=st)d+=(d?'L':'M')+ptr(f(t),t).map(function(v){return v.toFixed(1);}).join(' ');return d;}
+ E('path',{d:poly(rout,0,360,1)+'Z',fill:'none',style:'stroke:var(--fg)','stroke-width':1.6*F,opacity:.55,'stroke-linejoin':'round'});
+ for(var a=0;a<360;a+=5){var mj=a%30===0,md=a%10===0,Ln=(mj?18:(md?11:6))*F,t2=a-mcRef,R=rout(t2),p0=ptr(R,t2),p1=ptr(R-Ln,t2);
+  E('line',{x1:p0[0],y1:p0[1],x2:p1[0],y2:p1[1],style:'stroke:var(--fg)','stroke-width':(mj?3:(md?1.7:1))*F,'stroke-linecap':'round',opacity:mj?1:.75});}
+ for(var a2=0;a2<360;a2+=10){var mj2=a2%30===0,t3=a2-mcRef,fl=flat(t3),fz=(mj2?26:16)*F,of=(mj2?38:28)*F,qq=ptr(rout(t3)-of,t3);
+  E('text',{x:qq[0],y:qq[1],'text-anchor':'middle','dominant-baseline':'central','font-size':fz,'font-weight':mj2?800:600,style:'fill:var(--fg)',opacity:mj2?1:.7,'font-family':'system-ui,Segoe UI,Roboto,sans-serif'},('00'+a2).slice(-3));}
+ [[-3,'#e8192c'],[3,'#1fa800']].forEach(function(z){var za=AX+z[0],p0=ptr(rout(za),za),p1=ptr(rout(za)-22*F,za);E('line',{x1:p0[0],y1:p0[1],x2:p1[0],y2:p1[1],stroke:z[1],'stroke-width':1.1*F,'stroke-linecap':'round'});});
+ /* arco pieno BUONO/SCARSO: oscillazione degli ultimi 10 minuti (bolina, gradi) */
+ var sh=window.VMG_shift||{},now=Date.now();
+ var uu=sh.u||'';if(uu!==lastU){HIST.length=0;lastU=uu;}   /* gradi in bolina, percento in poppa: 1 grado = 1% sull'arco */
+ if(uu&&typeof sh.b==='number'&&isFinite(sh.b)&&now-lastPush>4000){HIST.push({t:now,b:sh.b});lastPush=now;}
+ while(HIST.length&&now-HIST[0].t>600000)HIST.shift();
+ if(HIST.length){var mn=0,mx=0;HIST.forEach(function(h){mn=Math.min(mn,h.b);mx=Math.max(mx,h.b);});mn=Math.max(mn,-20);mx=Math.min(mx,20);
+  var arc=function(a0,a1,col){if(a1-a0<.2)return;var up=[],dn=[];for(var t=a0;t<=a1+1e-9;t+=.25){var ta=AX+t;up.push(ptr(rout(ta)+3*F,ta));dn.push(ptr(rout(ta)+26*F,ta));}dn.reverse();var pp=up.concat(dn).map(function(q){return q[0].toFixed(1)+' '+q[1].toFixed(1);});E('path',{d:'M'+pp.join('L')+'Z',fill:col,opacity:.92});};
+  arc(mn,0,'#e8192c');arc(0,mx,'#1fa800');
+  var cb=AX+Math.max(-20,Math.min(20,sh.b)),q0=ptr(rout(cb)+1*F,cb),q1=ptr(rout(cb)+30*F,cb);
+  E('line',{x1:q0[0],y1:q0[1],x2:q1[0],y2:q1[1],stroke:'#fff','stroke-width':1.6*F});E('line',{x1:q0[0],y1:q0[1],x2:q1[0],y2:q1[1],style:'stroke:var(--fg)','stroke-width':.8*F});}
+ /* triangoli del vento fuori dalla ghiera (oltre l'arco), distanziati */
+ {var ord=triInfo.slice().sort(function(a,b){return a.ang-b.ang;}),pos=[],prev=-1e9,m0=0,m1=0;
+  ord.forEach(function(ti){var p=Math.max(ti.ang,prev+3.8);pos.push(p);prev=p;m0+=ti.ang;m1+=p;});
+  var off=ord.length?(m0-m1)/ord.length:0;
+  ord.forEach(function(ti,ix){var t=pos[ix]+off,P=ptr(rout(t)+30*F,t),cl=ti.cls==='bg-wind-head'?'#1D6FE8':(ti.cls==='svg-shift-y'?'#FFD400':(ti.cls==='svg-shift-g'?'#39B54A':'#E8192C'));
+   E('polygon',{points:'0,0 '+(-11*F)+','+(-22*F)+' '+(11*F)+','+(-22*F),transform:'translate('+P[0]+' '+P[1]+') rotate('+t+')',fill:cl,stroke:'#fff','stroke-width':.8*F});});}
+ /* prua (COG medio): triangolo azzurro fuori dalla ghiera */
+ if(typeof sh.cog==='number'&&isFinite(sh.cog)){var ht=sh.cog-mcRef,Pp=ptr(rout(ht)+2*F,ht);
+  E('polygon',{points:'0,0 '+(-10*F)+','+(-22*F)+' '+(10*F)+','+(-22*F),transform:'translate('+Pp[0]+' '+Pp[1]+') rotate('+ht+')',fill:'#00B3FF',stroke:'#fff','stroke-width':.8*F});}
+ /* tutto l'insieme (ghiera, frecce, scala) centrato nel riquadro */
+ {var dyC=((v0.y+v1.y)/2)-(cy+((100*F)-(54*F))/2)+0.075*(v1.y-v0.y);if(isFinite(dyC)&&Math.abs(dyC)<400){var mst=document.createElementNS(NS,'g');mst.setAttribute('transform','translate(0 '+dyC.toFixed(1)+')');
+  [].slice.call(svg.childNodes).forEach(function(n){if(n.nodeName!=='defs')mst.appendChild(n);});svg.appendChild(mst);}}
+};
+try{if(window.VMG_render)window.VMG_render();}catch(e){}
 })();
 </script>
