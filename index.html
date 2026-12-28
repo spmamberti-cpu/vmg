@@ -1296,17 +1296,19 @@ body { padding-block: 4px 0; }
       zm = { H: H, bar: 20, dx: (bt.x - tg.x) / k, dy: (bt.y - tg.y) / k };
       vs = 2 * H * k; vx = tg.x - vs / 2; vy = tg.y - vs / 2; fs = vs / 800;
     })();
-    (function () {   // ZOOM manuale: finestra 3 volte piu' piccola, centrata sulla barca (ultimo punto)
-      if (zoomMan < 2) return;   // fuori zoom o primo livello (1x): vista intera del campo
+    var lensK = (zoomMan >= 1 && zoomMan <= 3) ? [2, 3, 5][zoomMan - 1] : 0, zlv = zoomMan >= 4 ? zoomMan - 2 : 0;   // tocchi 1-3 di Z: lente; dal 4 in poi: zoom come prima
+    (function () {   // ZOOM manuale: finestra piu' piccola, centrata sulla barca (ultimo punto)
+      if (zlv < 2) return;   // fuori zoom o primo livello (1x): vista intera del campo
       var bt = rp.length ? rp[rp.length - 1] : (gm.comm ? { x: XC, y: YL } : null); if (!bt) return;
-      var win = vs / [1, 1.25, 2.5, 3.75, 5, 7.5, 10][zoomMan - 1], wm = win / k, bar;
+      var win = vs / [1, 1.25, 2.5, 3.75, 5, 7.5, 10][zlv - 1], wm = win / k, bar;
       if (wm >= 400) bar = 100; else { var b0 = wm / 4, p0 = Math.pow(10, Math.floor(Math.log10(b0))), m0 = b0 / p0; bar = (m0 >= 5 ? 5 : m0 >= 2 ? 2 : 1) * p0; }
-      zm = { H: wm / 2, bar: bar, dx: 0, dy: 0 }; vs = win; vx = bt.x - vs / 2; vy = bt.y - vs / 2; fs = vs / 800 * [1, 1.1, 1.25, 1.35, 1.45, 1.55, 1.65][zoomMan - 1];   // con lo zoom barche, boe, cerchi e numeri restano grandi (piu' del normale)
+      zm = { H: wm / 2, bar: bar, dx: 0, dy: 0 }; vs = win; vx = bt.x - vs / 2; vy = bt.y - vs / 2; fs = vs / 800 * [1, 1.1, 1.25, 1.35, 1.45, 1.55, 1.65][zlv - 1];   // con lo zoom barche, boe, cerchi e numeri restano grandi (piu' del normale)
     })();
     var f = function (n) { return (n * fs).toFixed(1); };
 
     var s = '<svg viewBox="' + vx.toFixed(1) + ' ' + vy.toFixed(1) + ' ' + vs.toFixed(1) + ' ' + vs.toFixed(1) + '" role="img" aria-label="Disegno di fondo orientato al vento, con linea di partenza e tracciato">';
     s += '<defs><clipPath id="cut"><rect x="0" y="317.5" width="830" height="700"/></clipPath><clipPath id="pc"><circle cx="' + fc.x.toFixed(1) + '" cy="' + fc.y.toFixed(1) + '" r="' + Rp + '"/></clipPath></defs>';
+    s += '<g id="fldMain">';
     if (mapOn && s0) {   // MAPPA NAUTICA di riferimento (OpenStreetMap + OpenSeaMap): le tessere stanno in un livello persistente sotto il campo, ruotato come il campo
       s += '<g id="mapslot"></g>';
       window.VMG_mapCtx = { W: W, s0: s0, k: k, vx: vx, vy: vy, vs: vs, lat0: s0.lat, key: [s0.lat.toFixed(6), s0.lon.toFixed(6), up.toFixed(2), k.toFixed(5), ax.toFixed(1)].join(),
@@ -1728,7 +1730,9 @@ body { padding-block: 4px 0; }
         }
       }
       s += '<circle class="svg-acc" cx="' + rp[last].x.toFixed(1) + '" cy="' + rp[last].y.toFixed(1) + '" r="' + Math.max((pts[last].acc || 0) * k, 12 * fs).toFixed(1) + '"/>';
-      for (var nl = 0; nl <= last; nl++) s += '<text class="svg-text" style="font-size:' + f(27) + 'px;font-weight:700" x="' + (rp[nl].x + 11 * fs).toFixed(1) + '" y="' + (rp[nl].y - 9 * fs).toFixed(1) + '">' + pts[nl].n + '</text>';
+      /* REM: numeri accanto ai punti di coordinate tolti dal campo su richiesta (restano nei DATA); per rimetterli: NUM_PUNTI = true */
+      var NUM_PUNTI = false;
+      if (NUM_PUNTI) for (var nl = 0; nl <= last; nl++) s += '<text class="svg-text" style="font-size:' + f(27) + 'px;font-weight:700" x="' + (rp[nl].x + 11 * fs).toFixed(1) + '" y="' + (rp[nl].y - 9 * fs).toFixed(1) + '">' + pts[nl].n + '</text>';
       if (last > 0 && (windStored != null || est != null)) {
         // prua sull'altra mura: linea sottile grigia tratteggiata dalla punta della freccia
         var h1 = norm360(Math.atan2(rp[last].x - rp[last - 1].x, -(rp[last].y - rp[last - 1].y)) * 180 / Math.PI + up);   // prua bussola dell'ultimo tratto
@@ -1751,6 +1755,21 @@ body { padding-block: 4px 0; }
     if (cp) {
       s += '<path class="svg-comm" d="M0,' + f(-12) + ' L' + f(10.5) + ',' + f(9) + ' L' + f(-10.5) + ',' + f(9) + ' Z" transform="translate(' + cp.x.toFixed(1) + ' ' + cp.y.toFixed(1) + ')"/>';
       s += '<circle class="svg-comm-ring" cx="' + cp.x.toFixed(1) + '" cy="' + cp.y.toFixed(1) + '" r="' + f(16) + '"/>';
+    }
+
+    s += '</g>';   // fine del campo (fldMain)
+    // LENTE: cerchio con il campo ingrandito intorno alla barca (2x/3x/5x), il campo intero resta com'e'
+    if (lensK) {
+      var lb = rp.length ? rp[rp.length - 1] : (gm.comm ? { x: XC, y: YL } : null);
+      if (lb) {
+        var Rl = vs * 0.17, lm = 6 * fs;
+        var lx = Math.max(vx + Rl + lm, Math.min(vx + vs - Rl - lm, lb.x)), ly = Math.max(vy + Rl + lm, Math.min(vy + vs - Rl - 64 * fs, lb.y));
+        s += '<defs><clipPath id="lensC"><circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="' + Rl.toFixed(1) + '"/></clipPath></defs>';
+        s += '<g clip-path="url(#lensC)"><circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="' + Rl.toFixed(1) + '" style="fill:var(--surface)"/>';
+        s += '<g transform="translate(' + lx.toFixed(1) + ' ' + ly.toFixed(1) + ') scale(' + lensK + ') translate(' + (-lb.x).toFixed(1) + ' ' + (-lb.y).toFixed(1) + ')"><use href="#fldMain"/></g></g>';
+        s += '<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="' + Rl.toFixed(1) + '" fill="none" style="stroke:var(--fg)" stroke-width="' + f(3) + '"/>';
+        s += '<text class="svg-text" style="font-size:' + f(24) + 'px;font-weight:800" text-anchor="middle" x="' + lx.toFixed(1) + '" y="' + (ly - Rl + 30 * fs).toFixed(1) + '">' + lensK + '\u00D7</text>';
+      }
     }
 
     // barra di scala
@@ -2819,7 +2838,7 @@ body { padding-block: 4px 0; }
   $('btn-zoom').addEventListener('click', function () {
     // ogni tocco sale di un livello e la vista resta quella scelta (niente ritorno automatico ne' giro): due tocchi veloci (sotto 0,35 s) tornano alla vista intera
     var nz = Date.now(), dbl = window.__zt0 && nz - window.__zt0 < 350; window.__zt0 = dbl ? 0 : nz;
-    if (dbl) zoomMan = 0; else zoomMan = Math.min(7, zoomMan + 1);   // livelli: 1x, 1,25x, 2,5x, 3,75x, 5x, 7,5x, 10x; dopo l'ultimo si resta a 10x, si torna a zero solo con il doppio tocco
+    if (dbl) zoomMan = 0; else zoomMan = Math.min(9, zoomMan + 1);   // livelli: 1x, 1,25x, 2,5x, 3,75x, 5x, 7,5x, 10x; dopo l'ultimo si resta a 10x, si torna a zero solo con il doppio tocco
     $('btn-zoom').setAttribute('aria-pressed', zoomMan ? 'true' : 'false'); $('btn-zoom').setAttribute('data-z', String(zoomMan)); render();
   });
   $('btn-sim').addEventListener('click', function () {
