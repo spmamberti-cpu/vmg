@@ -1298,7 +1298,7 @@ body { padding-block: 4px 0; }
       zm = { H: H, bar: 20, dx: (bt.x - tg.x) / k, dy: (bt.y - tg.y) / k };
       vs = 2 * H * k; vx = tg.x - vs / 2; vy = tg.y - vs / 2; fs = vs / 800;
     })();
-    var lensK = (zoomMan >= 1 && zoomMan <= 3) ? [2.5, 3.75, 10][zoomMan - 1] : 0, lensG = [200, 200, 50][Math.max(0, zoomMan - 1)], zlv = 0;   // Z: 3 soli tocchi, tutti con lente: 2,5x e 3,75x (raggio 200 m), 10x (diametro 100 m = raggio 50 m); lo zoom di tutta la vista non c'e' piu'
+    var lensK = (zoomMan >= 1 && zoomMan <= 3) ? [2, 4, 6][zoomMan - 1] : 0, lensG = 100, zlv = 0;   // Z: 3 soli tocchi, tutti con lente: 2x, 4x, 6x; la lente mostra sempre 100 m di raggio intorno al suo centro (sullo schermo cresce con l'ingrandimento); lo zoom di tutta la vista non c'e' piu'
     (function () {   // ZOOM manuale: finestra piu' piccola, centrata sulla barca (ultimo punto)
       if (zlv < 2) return;   // fuori zoom o primo livello (1x): vista intera del campo
       var bt = rp.length ? rp[rp.length - 1] : (gm.comm ? { x: XC, y: YL } : null); if (!bt) return;
