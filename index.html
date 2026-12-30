@@ -390,11 +390,13 @@ td.empty { text-align: left; color: var(--muted); font-family: var(--font-body);
 .bg-zone-head.zr { fill: var(--d-red); }
 .bg-zone { fill: rgba(0,170,255,.45); stroke: none; }
 .bg-zone-t { fill: var(--fg); font-family: var(--font-data); font-weight: 700; font-size: 34px; }
-#plot { cursor: pointer; }
+#plot svg text, #status { text-transform: uppercase; }
+#plot { cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .svg-path { stroke: var(--path); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; fill: none; vector-effect: non-scaling-stroke; }
 .svg-arrow { fill: var(--path); }
 .svg-dot { fill: var(--path); stroke: var(--surface); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.svg-now { fill: var(--path); stroke: var(--surface); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.svg-now { fill: rgb(255, 212, 0); stroke: #000; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.lz-map { display: var(--lzmap, inline); }
 .lz-c, .svg-acc { opacity: var(--lz, 1); }
 .lz-bg { opacity: var(--lzb, 1); }
 .svg-acc { fill: color-mix(in srgb, var(--path) 16%, transparent); stroke: color-mix(in srgb, var(--path) 55%, transparent); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
@@ -1298,13 +1300,13 @@ body { padding-block: 4px 0; }
       zm = { H: H, bar: 20, dx: (bt.x - tg.x) / k, dy: (bt.y - tg.y) / k };
       vs = 2 * H * k; vx = tg.x - vs / 2; vy = tg.y - vs / 2; fs = vs / 800;
     })();
-    var lensK = (zoomMan >= 1 && zoomMan <= 3) ? [2, 4, 6][zoomMan - 1] : 0, lensG = 100, zlv = 0;   // Z: 3 soli tocchi, tutti con lente: 2x, 4x, 6x; la lente mostra sempre 100 m di raggio intorno al suo centro (sullo schermo cresce con l'ingrandimento); lo zoom di tutta la vista non c'e' piu'
+    var lensK = 0, lensG = 100, zlv = zoomMan;   // lente CANCELLATA (resta solo il codice inattivo). Z: zoom di tutto il campo 3x, 6x, 9x; la mappa si ricarica alla scala adatta (mapApply)   // Z: 3 soli tocchi, tutti con lente: 2x, 4x, 6x; la lente mostra sempre 100 m di raggio intorno al suo centro (sullo schermo cresce con l'ingrandimento); lo zoom di tutta la vista non c'e' piu'
     (function () {   // ZOOM manuale: finestra piu' piccola, centrata sulla barca (ultimo punto)
-      if (zlv < 2) return;   // fuori zoom o primo livello (1x): vista intera del campo
+      if (zlv < 1) return;   // fuori zoom: vista intera del campo
       var bt = rp.length ? rp[rp.length - 1] : (gm.comm ? { x: XC, y: YL } : null); if (!bt) return;
-      var win = vs / [1, 1.25, 2.5, 3.75, 5, 7.5, 10][zlv - 1], wm = win / k, bar;
+      var win = vs / [3, 6, 9][zlv - 1], wm = win / k, bar;
       if (wm >= 400) bar = 100; else { var b0 = wm / 4, p0 = Math.pow(10, Math.floor(Math.log10(b0))), m0 = b0 / p0; bar = (m0 >= 5 ? 5 : m0 >= 2 ? 2 : 1) * p0; }
-      zm = { H: wm / 2, bar: bar, dx: 0, dy: 0 }; vs = win; vx = bt.x - vs / 2; vy = bt.y - vs / 2; fs = vs / 800 * [1, 1.1, 1.25, 1.35, 1.45, 1.55, 1.65][zlv - 1];   // con lo zoom barche, boe, cerchi e numeri restano grandi (piu' del normale)
+      zm = { H: wm / 2, bar: bar, dx: 0, dy: 0 }; vs = win; vx = bt.x - vs / 2; vy = bt.y - vs / 2; fs = vs / 800 * [1.3, 1.5, 1.7][zlv - 1];   // con lo zoom barche, boe, cerchi e numeri restano grandi (piu' del normale)
     })();
     var f = function (n) { return (n * fs).toFixed(1); };
 
@@ -1316,18 +1318,12 @@ body { padding-block: 4px 0; }
       window.VMG_mapCtx = { W: W, s0: s0, k: k, vx: vx, vy: vy, vs: vs, lat0: s0.lat, key: [s0.lat.toFixed(6), s0.lon.toFixed(6), up.toFixed(2), k.toFixed(5), ax.toFixed(1)].join(),
         inv: function (x, y) { var xr = (x - ax) / k, yr = (YL - y) / k, qx = cs * xr + sn * yr, qy = -sn * xr + cs * yr; return { lat: s0.lat + (qy / R) * 180 / Math.PI, lon: s0.lon + (qx / (R * Math.cos(rad(s0.lat)))) * 180 / Math.PI }; } };
     } else window.VMG_mapCtx = null;
+    window.VMG_fldInv = s0 ? function (x, y) { var xr = (x - ax) / k, yr = (YL - y) / k, qx = cs * xr + sn * yr, qy = -sn * xr + cs * yr; return { lat: s0.lat + (qy / R) * 180 / Math.PI, lon: s0.lon + (qx / (R * Math.cos(rad(s0.lat)))) * 180 / Math.PI }; } : null;   // punto del campo -> coordinate (pressione lunga = BARCA)
     s += '<g>' + backdrop(0) + '</g>';
-    if (s0 && bgTrail.length) {   // cerchietti della scia di sfondo, colore della mura: dritta verde acido, sinistra rosso acido
-      var bgR = zm ? 3 * fs : 5, bgC = [], bgP = bgTrail.map(function (q) { return W(q); }), bgW = norm360(wind);
-      for (var bi = 0; bi < bgTrail.length; bi++) {
-        var bq = bi > 0 ? bi : 1, bc = null;
-        if (bgTrail.length > 1) {
-          var bd = rel(bgTrail[bq], bgTrail[bq - 1]);
-          if (Math.hypot(bd.x, bd.y) >= 3) { var bh = norm360(Math.atan2(bd.x, bd.y) * 180 / Math.PI), bu = ((bh - bgW + 540) % 360) - 180; bc = bu > 0 ? '#FF1744' : '#39FF14'; }
-        }
-        bgC.push(bc || (bi > 0 ? bgC[bi - 1] : null) || '#9AA0A6');
-      }
-      bgP.forEach(function (bp, bi2) { s += '<circle class="lz-bg" style="r:calc(' + bgR.toFixed(1) + 'px / var(--lk, 1))" cx="' + bp.x.toFixed(1) + '" cy="' + bp.y.toFixed(1) + '" r="' + bgR.toFixed(1) + '" fill="' + bgC[bi2] + '" fill-opacity=".85" stroke="#000" stroke-opacity=".5" stroke-width=".6"/>'; });
+    if (s0 && bgTrail.length) {   // cerchietti della scia di sfondo: uno ogni 12,5 s (la raccolta resta ogni 5 s per le analisi), 1,5 volte piu' grandi, solo circonferenza gialla come i cerchi velocita'
+      var bgR = (zm ? 3 * fs : 5) * 1.5, bgKeep = [], bgLastT = -1e18;
+      bgTrail.forEach(function (q, i) { if (i === bgTrail.length - 1 || q.t - bgLastT >= 12500) { bgKeep.push(q); bgLastT = q.t; } });
+      bgKeep.forEach(function (q) { var bp = W(q); s += '<circle class="lz-bg" style="r:calc(' + bgR.toFixed(1) + 'px / var(--lk, 1))" cx="' + bp.x.toFixed(1) + '" cy="' + bp.y.toFixed(1) + '" r="' + bgR.toFixed(1) + '" fill="none" stroke="rgb(255,212,0)" stroke-width="1.6" vector-effect="non-scaling-stroke"/>'; });
     }
 
     // lay line di bolina dalla boa: mura a sinistra (rossa) e mura a dritta (verde)
@@ -1502,6 +1498,7 @@ body { padding-block: 4px 0; }
         simCache = { A: best, B: opp, note: '' }; }
       var A = simCache.A, B = simCache.B, delayMin = null;   // A = migliore (fucsia), B = soluzione opposta, partendo sull'altra mura (grigia)
       try { window.VMG_simA = (A && spi >= 0 && pts[spi] && isFinite(pts[spi].t)) ? { time: A.time, bs: simBoards(A).map(function (q) { return q.s; }), t0: pts[spi].t, fase: fase } : null; } catch (e) { window.VMG_simA = null; }
+      try { var A0 = window.VMG_simA, L0 = window.VMG_leg0; if (A0 && pts.length && (!L0 || L0.fase !== fase || L0.t0 < pts[0].t)) window.VMG_leg0 = { fase: fase, t0: A0.t0, time: A0.time }; } catch (e) {}   // tempo previsto dal tracciato alternativo all'inizio del tratto (serve al confronto dopo B1)
       if (A && B) {
         delayMin = (B.time - A.time) / 60;
       } else if (!A && B) { A = B; B = null; }
@@ -1714,7 +1711,6 @@ body { padding-block: 4px 0; }
     // scia sottile di tutti i punti, con l'ultimo evidenziato
     if (rp.length) {
       var last = rp.length - 1;
-      if (rp.length > 1) s += '<polyline class="svg-path" style="stroke-width:1" points="' + rp.map(function (q) { return q.x.toFixed(1) + ',' + q.y.toFixed(1); }).join(' ') + '"/>';
       // un pallino per ogni item, raggio 5 lunghezze di barca (J/24 = 7,32 m): verde acido sopra il target (+ vento),
       // giallo fino a −10% dal target, rosso oltre −10% (poco vento)
       for (var zi = 0; zi <= last; zi++) {
@@ -1761,6 +1757,7 @@ body { padding-block: 4px 0; }
 
     s += '</g>';   // fine del campo (fldMain)
     // LENTE: cerchio con il campo ingrandito intorno alla barca (2x/3x/5x), il campo intero resta com'e'
+    window.VMG_lensCtx = null;
     if (lensK) {
       var lb = rp.length ? rp[rp.length - 1] : (gm.comm ? { x: XC, y: YL } : null);
       if (lb) {
@@ -1774,13 +1771,22 @@ body { padding-block: 4px 0; }
         var gx = lb.x + ux / un * gsh, gy = lb.y + uy / un * gsh;
         var lx = Math.max(vx + Rl + lm, Math.min(vx + vs - Rl - lm, gx)), ly = Math.max(vy + Rl + lm, Math.min(vy + vs - Rl - 64 * fs, gy));
         s += '<defs><clipPath id="lensC"><circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="' + Rl.toFixed(1) + '"/></clipPath></defs>';
-        s += '<g clip-path="url(#lensC)" style="--lk:' + lensK + ';--lz:.12;--lzb:.55"><circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="' + Rl.toFixed(1) + '" style="fill:var(--surface)"/>';
-        s += '<g transform="translate(' + lx.toFixed(1) + ' ' + ly.toFixed(1) + ') scale(' + lensK + ') translate(' + (-gx).toFixed(1) + ' ' + (-gy).toFixed(1) + ')"><use href="#fldMain"/></g></g>';
+        var lensTf = 'translate(' + lx.toFixed(1) + ' ' + ly.toFixed(1) + ') scale(' + lensK + ') translate(' + (-gx).toFixed(1) + ' ' + (-gy).toFixed(1) + ')';
+        window.VMG_lensCtx = { gx: gx, gy: gy, gr: Rl / lensK, K: lensK };
+        s += '<g clip-path="url(#lensC)" style="--lk:' + lensK + ';--lz:.12;--lzb:.55;--lzmap:' + ((window.VMG_mapDet && mapOn) ? 'none' : 'inline') + '"><circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="' + Rl.toFixed(1) + '" style="fill:var(--surface)"/>';
+        s += '<g id="lensdet" transform="' + lensTf + '"></g>';
+        s += '<g transform="' + lensTf + '"><use href="#fldMain"/></g></g>';
         s += '<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="' + Rl.toFixed(1) + '" fill="none" style="stroke:var(--fg)" stroke-width="' + f(3) + '"/>';
         s += '<text class="svg-text" style="font-size:' + f(24) + 'px;font-weight:800" text-anchor="middle" x="' + lx.toFixed(1) + '" y="' + (ly - Rl + 30 * fs).toFixed(1) + '">' + lensK + '\u00D7</text>';
       }
     }
 
+    if (window.VMG_place) {   // PRESSIONE LUNGA: punto scelto per la BARCA comitato (anello arancio con croce)
+      var pq = window.VMG_place, pr = 15 * fs;
+      s += '<g pointer-events="none"><circle cx="' + pq.x.toFixed(1) + '" cy="' + pq.y.toFixed(1) + '" r="' + pr.toFixed(1) + '" fill="rgba(255,138,0,.18)" stroke="#000" stroke-width="' + (6 * fs).toFixed(1) + '"/><circle cx="' + pq.x.toFixed(1) + '" cy="' + pq.y.toFixed(1) + '" r="' + pr.toFixed(1) + '" fill="none" stroke="#FF8A00" stroke-width="' + (3 * fs).toFixed(1) + '"/>' +
+        '<path d="M' + (pq.x - pr * 1.6).toFixed(1) + ' ' + pq.y.toFixed(1) + 'H' + (pq.x + pr * 1.6).toFixed(1) + 'M' + pq.x.toFixed(1) + ' ' + (pq.y - pr * 1.6).toFixed(1) + 'V' + (pq.y + pr * 1.6).toFixed(1) + '" stroke="#000" stroke-width="' + (5 * fs).toFixed(1) + '"/>' +
+        '<path d="M' + (pq.x - pr * 1.6).toFixed(1) + ' ' + pq.y.toFixed(1) + 'H' + (pq.x + pr * 1.6).toFixed(1) + 'M' + pq.x.toFixed(1) + ' ' + (pq.y - pr * 1.6).toFixed(1) + 'V' + (pq.y + pr * 1.6).toFixed(1) + '" stroke="#FF8A00" stroke-width="' + (2.2 * fs).toFixed(1) + '"/></g>';
+    }
     // barra di scala
     var bl = zm ? zm.bar * k / fs : CELL / fs;   // la barra è il lato di una maglia (con zoom: 10/20/50 m)
     s += '<g transform="translate(' + (vx + vs / 2 - (bl * fs + 24 * fs) / 2).toFixed(1) + ' ' + (vy + vs - 56 * fs).toFixed(1) + ') scale(' + fs.toFixed(3) + ')">';
@@ -2135,6 +2141,18 @@ body { padding-block: 4px 0; }
     var vsg = fase % 2 !== 0 ? -1 : 1;   // in poppa il VMG si misura verso sottovento (positivo se si scende verso il cancello)
     $('d-vmg-v').textContent = li > 0 && vmgs[lj] != null && isFinite(vmgs[lj]) ? (vsg * vmgs[lj] >= 0 ? '+' : '−') + Math.abs(vmgs[lj]).toFixed(1).replace('.', ',') : '–';
     $('s-vmg').textContent = li > 0 && vmgs[lj] != null ? (vsg * vmgs[lj] >= 0 ? '+' : '−') + fmtKn(Math.abs(vmgs[lj])) : '–';
+    (function () {   // COLORE DEL VMG rispetto al VMG target (velocita' target x coseno dell'angolo target): verde acido sopra VB_OK, giallo fluo fino a VB_WARN, rosso fluo sotto
+      var VB_OK = -2, VB_WARN = -8, el = $('d-vmg'), vb = '', pc = null;   // percentuali sul target (modificabili qui)
+      try {
+        var cur = (li > 0 && vmgs[lj] != null && isFinite(vmgs[lj])) ? vsg * vmgs[lj] : null;
+        var spd = wEff != null ? lerpTab(up3 ? UPS : DNS, wEff) : null, tha = up3 ? TACK_L : DOWN_L;   // angolo ideale dalla polare (bolina: dal vento; poppa: dall'asse sottovento)
+        var tv = spd != null && tha != null ? spd * Math.cos(rad(tha)) : null;
+        window.VMG_vbd = { cur: cur, spd: spd, tha: tha, tv: tv, up: up3, hdR: hdR, wz: wz };   // dati del confronto (per controllo)
+        if (cur != null && tv != null && isFinite(tv) && tv > 0.5 && gs != null && isFinite(gs) && gs >= 2) { pc = (cur / tv - 1) * 100; vb = pc >= VB_OK ? 'g' : (pc >= VB_WARN ? 'y' : 'r'); }
+      } catch (e) {}
+      window.VMG_vb = vb; window.VMG_vbp = pc == null ? '' : (pc >= 0 ? '+' : '\u2212') + Math.abs(Math.round(pc)) + '%';
+      if (el) { if (vb) el.setAttribute('data-vb', vb); else el.removeAttribute('data-vb'); }
+    })();
     if (gm.comm && gm.pin && rp.length) {
       var ql = rp[rp.length - 1];
       var along = ql.x * Math.sin(rad(up)) + ql.y * Math.cos(rad(up));   // avanzamento lungo il beat, dalla linea
@@ -2514,7 +2532,9 @@ body { padding-block: 4px 0; }
       }
       ['tack-l', 'tack-r'].forEach(function (id) { $(id).insertAdjacentHTML('beforeend', html); });
     })();
-    $('t-lato').textContent = tLato; $('t-vmg').textContent = tVmg; $('t-lay').textContent = tLay;
+    var presM = '', wls = (window.VMG_wl || {}).side;   // poppa: vento che ruota a destra = maggior pressione mura SX, e viceversa
+    if (poppa && typeof wls === 'number' && isFinite(wls) && Math.round(Math.abs(wls)) >= 3) presM = ' · PRESSIONE MURA ' + (wls > 0 ? 'SX' : 'DX');
+    $('t-lato').textContent = tLato + presM; $('t-vmg').textContent = tVmg; $('t-lay').textContent = tLay;
     // bordi di bolina buoni (sul lato favorito dal salto di vento) contro scarsi
     var nb = 0, nm = 0;
     if (windStored != null || est != null) {
@@ -2814,6 +2834,39 @@ body { padding-block: 4px 0; }
     [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].forEach(function (q) { var ll = c.inv(q[0], q[1]), t = tileXY(ll.lat, ll.lon, z); xs.push(t.x); ys.push(t.y); });
     return { z: z, x0: Math.floor(Math.min.apply(null, xs)), x1: Math.floor(Math.max.apply(null, xs)), y0: Math.floor(Math.min.apply(null, ys)), y1: Math.floor(Math.max.apply(null, ys)), rect: [x0, y0, x1, y1] };
   }
+  /* MAPPA DI DETTAGLIO nella lente (doppio tocco su MAP): tessere a risoluzione adeguata all'ingrandimento, solo per la zona della lente; cache come la mappa di base */
+  var mapDetG = null, mapDetB = null;
+  function mapDetail(c, pw, mppx) {
+    try {
+      var lc = window.VMG_lensCtx, slot2 = document.getElementById('lensdet');
+      if (!lc || !slot2 || !window.VMG_mapDet) return;
+      var z = Math.max(10, Math.min(18, Math.ceil(Math.log(156543.03 * Math.cos(rad(c.lat0)) / (mppx / lc.K)) / Math.LN2)));
+      function need(zz, pad) {
+        var r = lc.gr * (1 + pad), x0 = lc.gx - r, y0 = lc.gy - r, x1 = lc.gx + r, y1 = lc.gy + r, xs = [], ys = [];
+        [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].forEach(function (q) { var ll = c.inv(q[0], q[1]), t = tileXY(ll.lat, ll.lon, zz); xs.push(t.x); ys.push(t.y); });
+        return { x0: Math.floor(Math.min.apply(null, xs)), x1: Math.floor(Math.max.apply(null, xs)), y0: Math.floor(Math.min.apply(null, ys)), y1: Math.floor(Math.max.apply(null, ys)), rect: [x0, y0, x1, y1] };
+      }
+      var nd = need(z, 0.5);
+      while (z > 10 && (nd.x1 - nd.x0 + 1) * (nd.y1 - nd.y0 + 1) > 36) { z--; nd = need(z, 0.5); }
+      var cur = need(z, 0), ok = mapDetB && mapDetB.key === c.key && mapDetB.z === z && cur.x0 >= mapDetB.x0 && cur.x1 <= mapDetB.x1 && cur.y0 >= mapDetB.y0 && cur.y1 <= mapDetB.y1;
+      if (!ok) {
+        var NS = 'http://www.w3.org/2000/svg', XL = 'http://www.w3.org/1999/xlink', g = document.createElementNS(NS, 'g'), base = document.createElementNS(NS, 'g'), sea = document.createElementNS(NS, 'g'), rc = nd.rect;
+        base.setAttribute('opacity', '.65'); g.appendChild(base); g.appendChild(sea);
+        for (var tx = nd.x0; tx <= nd.x1; tx++) for (var ty = nd.y0; ty <= nd.y1; ty++) {
+          var a = tileLL(tx, ty, z), b = tileLL(tx + 1, ty, z), d = tileLL(tx, ty + 1, z), pN = c.W(a), pE = c.W(b), pS = c.W(d), pF = { x: pE.x + pS.x - pN.x, y: pE.y + pS.y - pN.y };
+          var bx0 = Math.min(pN.x, pE.x, pS.x, pF.x), bx1 = Math.max(pN.x, pE.x, pS.x, pF.x), by0 = Math.min(pN.y, pE.y, pS.y, pF.y), by1 = Math.max(pN.y, pE.y, pS.y, pF.y);
+          if (bx1 < rc[0] || bx0 > rc[2] || by1 < rc[1] || by0 > rc[3]) continue;
+          var tr = 'matrix(' + [(pE.x - pN.x) / 256, (pE.y - pN.y) / 256, (pS.x - pN.x) / 256, (pS.y - pN.y) / 256, pN.x, pN.y].map(function (v) { return v.toFixed(5); }).join(' ') + ')';
+          [[base, 'https://tile.openstreetmap.org/' + z + '/' + tx + '/' + ty + '.png'], [sea, 'https://tiles.openseamap.org/seamark/' + z + '/' + tx + '/' + ty + '.png']].forEach(function (L) {
+            var im = document.createElementNS(NS, 'image'); im.setAttribute('width', '256.6'); im.setAttribute('height', '256.6'); im.setAttribute('transform', tr); im.setAttribute('preserveAspectRatio', 'none');
+            im.setAttribute('href', L[1]); im.setAttributeNS(XL, 'xlink:href', L[1]); im.setAttribute('data-t', z + '/' + tx + '/' + ty); L[0].appendChild(im);
+          });
+        }
+        mapDetG = g; mapDetB = { key: c.key, z: z, x0: nd.x0, x1: nd.x1, y0: nd.y0, y1: nd.y1 };
+      }
+      slot2.appendChild(mapDetG);
+    } catch (e) {}
+  }
   function mapApply() {
     try {
       var slot = document.getElementById('mapslot'), c = window.VMG_mapCtx; if (!slot || !c) return;
@@ -2823,7 +2876,7 @@ body { padding-block: 4px 0; }
       var cur = mapNeed(c, 0, z), ok = mapB && mapB.key === c.key && mapB.z === z && cur.x0 >= mapB.x0 && cur.x1 <= mapB.x1 && cur.y0 >= mapB.y0 && cur.y1 <= mapB.y1;
       if (!ok) {   // niente di nuovo da scaricare finche' il campo resta nella zona gia' caricata (nessun lampeggio)
         var NS = 'http://www.w3.org/2000/svg', XL = 'http://www.w3.org/1999/xlink', g = document.createElementNS(NS, 'g'), base = document.createElementNS(NS, 'g'), sea = document.createElementNS(NS, 'g');
-        base.setAttribute('opacity', '.65'); g.appendChild(base); g.appendChild(sea);
+        base.setAttribute('opacity', '.65'); base.setAttribute('class', 'lz-map'); sea.setAttribute('class', 'lz-map'); g.appendChild(base); g.appendChild(sea);
         var rc = nd.rect;
         for (var tx = nd.x0; tx <= nd.x1; tx++) for (var ty = nd.y0; ty <= nd.y1; ty++) {
           var a = tileLL(tx, ty, z), b = tileLL(tx + 1, ty, z), d = tileLL(tx, ty + 1, z), pN = c.W(a), pE = c.W(b), pS = c.W(d), pF = { x: pE.x + pS.x - pN.x, y: pE.y + pS.y - pN.y };
@@ -2838,12 +2891,15 @@ body { padding-block: 4px 0; }
         mapGrp = g; mapB = { key: c.key, z: z, x0: nd.x0, x1: nd.x1, y0: nd.y0, y1: nd.y1 };
       }
       slot.appendChild(mapGrp);
+      mapDetail(c, pw, mppx);   // DOPPIO TOCCO su MAP: tessere piu' fini solo per la zona vista dalla lente
       var svg = slot.ownerSVGElement, tx2 = document.createElementNS('http://www.w3.org/2000/svg', 'text');   // attribuzione richiesta dalle mappe aperte
       tx2.setAttribute('x', (c.vx + c.vs * 0.015).toFixed(1)); tx2.setAttribute('y', (c.vy + c.vs * 0.985).toFixed(1)); tx2.setAttribute('font-size', (c.vs * 0.026).toFixed(1)); tx2.setAttribute('fill', '#334'); tx2.setAttribute('font-family', 'system-ui,sans-serif');
       tx2.textContent = '\u00A9 OpenStreetMap \u00B7 OpenSeaMap'; svg.appendChild(tx2);
     } catch (e) {}
   }
-  $('btn-map').addEventListener('click', function () { mapOn = !mapOn; this.setAttribute('aria-pressed', mapOn ? 'true' : 'false'); render(); if (mapOn && !startPoint()) say('MAP: PRIMA CARICA BARCA O PIN (O UN PUNTO)'); });   // la mappa serve un punto di riferimento, non il GPS acceso
+  $('btn-map').addEventListener('click', function () {
+    mapOn = !mapOn; this.setAttribute('aria-pressed', mapOn ? 'true' : 'false'); render(); if (mapOn && !startPoint()) say('MAP: PRIMA CARICA BARCA O PIN (O UN PUNTO)');   // la mappa serve un punto di riferimento, non il GPS acceso
+  });   // la mappa serve un punto di riferimento, non il GPS acceso
   $('btn-zoom').addEventListener('click', function () {
     // ogni tocco sale di un livello e la vista resta quella scelta (niente ritorno automatico ne' giro): due tocchi veloci (sotto 0,35 s) tornano alla vista intera
     var nz = Date.now(), dbl = window.__zt0 && nz - window.__zt0 < 350; window.__zt0 = dbl ? 0 : nz;
@@ -2931,6 +2987,16 @@ body { padding-block: 4px 0; }
       b.disabled = false;
       if (!c) { azFreezeFase = -1; say('Nessuna posizione: serve il GPS o almeno un item.'); return; }
       say('');
+      if (advance && which === 'boa1') {   // dopo B1 (a mano o trovata dalla A): chi e' avanti, il tracciato alternativo o il percorso fatto, e di quanto
+        try {
+          var L0b = window.VMG_leg0;
+          if (L0b && L0b.fase === fase && isFinite(c.t) && isFinite(L0b.time)) {
+            var dTb = (c.t - L0b.t0) / 1000 - L0b.time, mnb = Math.abs(dTb) / 60, mrb = Math.round(mnb * 2) / 2;
+            var txb = mnb < 0.25 ? 'TRACCIATO ALTERNATIVO IN PARITÀ' : 'TRACCIATO ALTERNATIVO ' + (dTb > 0 ? 'AVANTI' : 'INDIETRO') + ' DI ' + (mrb === 1 ? '1 MINUTO' : String(mrb).replace('.', ',') + ' MINUTI');
+            say(txb); if (window.VMG_say) window.VMG_say(txb, 'altb1', 0, false);
+          }
+        } catch (e) {}
+      }
       var jobs = [db.doc('meta/' + which).set({ lat: c.lat, lon: c.lon, t: new Date(c.t).toISOString() })];
       if (which === 'boa1') {   // il beat diventa la distanza reale della boa lungo il vento, dal centro linea
         var s1 = startPoint();
@@ -3163,8 +3229,60 @@ body { padding-block: 4px 0; }
     db.doc('track/' + it.id).set(d).catch(function (e) { say(writeFail(e)); });
   });
 
+  // PRESSIONE LUNGA sul campo (0,6 s): sceglie il punto della BARCA comitato; si puo' trascinare per aggiustarlo; al rilascio compare CONFERMA / ANNULLA
+  (function () {
+    var plot = $('plot'), tm = null, sx = 0, sy = 0, fired = false, down = false, bar = null, raf = 0;
+    function fpt(ev) {
+      var svg = plot.querySelector('svg'); if (!svg || !svg.getScreenCTM) return null;
+      var pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+      var p = pt.matrixTransform(svg.getScreenCTM().inverse()); return { x: p.x, y: p.y };
+    }
+    function hideBar() { if (bar && bar.parentNode) bar.parentNode.removeChild(bar); bar = null; }
+    function cancel() { window.VMG_place = null; hideBar(); render(); }
+    function showBar() {
+      hideBar();
+      var r = plot.getBoundingClientRect();
+      bar = document.createElement('div'); bar.id = 'place-bar';
+      bar.style.cssText = 'position:fixed;z-index:60;left:' + Math.round(r.left + 8) + 'px;width:' + Math.round(r.width - 16) + 'px;top:' + Math.round(r.bottom - 58) + 'px;display:flex;gap:8px;align-items:stretch;font:800 1rem system-ui,sans-serif';
+      bar.innerHTML = '<div style="flex:1;display:flex;align-items:center;justify-content:center;background:#FF8A00;color:#000;border:2px solid #000;border-radius:10px;padding:0 6px;text-align:center;line-height:1.05">BARCA COMITATO QUI?</div>' +
+        '<button type="button" id="place-ok" style="flex:0 0 auto;min-width:104px;height:46px;background:#39FF14;color:#000;border:2px solid #00C800;border-radius:10px;font:inherit">CONFERMA</button>' +
+        '<button type="button" id="place-no" style="flex:0 0 auto;min-width:92px;height:46px;background:#FF1744;color:#000;border:2px solid #000;border-radius:10px;font:inherit">ANNULLA</button>';
+      document.body.appendChild(bar);
+      $('place-no').addEventListener('click', function (e) { e.stopPropagation(); cancel(); });
+      $('place-ok').addEventListener('click', function (e) {
+        e.stopPropagation();
+        var pp = window.VMG_place, ll = pp && window.VMG_fldInv ? window.VMG_fldInv(pp.x, pp.y) : null;
+        window.VMG_place = null; hideBar();
+        if (ll && isFinite(ll.lat) && isFinite(ll.lon)) { saveMark('comm', ll.lat, ll.lon, '', Date.now()); say('BARCA: COORDINATE DA PRESSIONE LUNGA'); }
+        render();
+      });
+    }
+    plot.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    plot.addEventListener('pointerdown', function (ev) {
+      if (ev.isPrimary === false || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+      down = true; fired = false; sx = ev.clientX; sy = ev.clientY; clearTimeout(tm);
+      tm = setTimeout(function () {
+        if (!down) return;
+        if (!window.VMG_fldInv) { say('PRESSIONE LUNGA: PRIMA CARICA PIN O UN PUNTO'); return; }
+        var p = fpt({ clientX: sx, clientY: sy }); if (!p) return;
+        fired = true; window.VMG_place = p; try { if (navigator.vibrate) navigator.vibrate(40); } catch (e) {}
+        render(); showBar();
+      }, 600);
+    });
+    plot.addEventListener('pointermove', function (ev) {
+      if (!down) return;
+      if (!fired) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 12) { clearTimeout(tm); tm = null; } return; }
+      var p = fpt(ev); if (!p) return; window.VMG_place = p;
+      if (!raf) raf = setTimeout(function () { raf = 0; render(); }, 120);
+    });
+    plot.addEventListener('touchmove', function (ev) { if (fired) ev.preventDefault(); }, { passive: false });
+    function up() { clearTimeout(tm); tm = null; if (fired) { window.__lpSup = Date.now(); } down = false; if (fired) { fired = false; render(); } }
+    plot.addEventListener('pointerup', up); plot.addEventListener('pointercancel', up);
+  })();
+
   // tocco su una maglia del campo: la evidenzia di azzurro (più vento in quella zona); un secondo tocco la toglie
   $('plot').addEventListener('click', function (ev) {
+    if (window.__lpSup && Date.now() - window.__lpSup < 900) return;   // il rilascio di una pressione lunga non e' un tocco sulla maglia
     var svg = $('plot').querySelector('svg');
     if (!svg || !svg.getScreenCTM) return;
     var pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
@@ -3263,7 +3381,7 @@ body { padding-block: 4px 0; }
     }, function () {});
     db.doc('meta/boa1').onSnapshot(function (snap) { boa1 = parseMark(snap); render(); }, function () {});
     db.doc('meta/gate').onSnapshot(function (snap) { gate = parseMark(snap); render(); }, function () {});
-    db.doc('meta/fase').onSnapshot(function (snap) { var d = snap.exists ? snap.data() : null, v = d ? Number(d.n) : 0; fase = isFinite(v) && v >= 0 && v <= 4 ? v : 0; azFreezeFase = -1; render(); }, function () {});
+    db.doc('meta/fase').onSnapshot(function (snap) { var d = snap.exists ? snap.data() : null, v = d ? Number(d.n) : 0, fo = fase; fase = isFinite(v) && v >= 0 && v <= 4 ? v : 0; if (fase !== fo) bgTrail = []; azFreezeFase = -1; render(); }, function () {});
     db.doc('meta/zone').onSnapshot(function (snap) {
       var d = snap.exists ? snap.data() : null;
       var z = {};
@@ -3325,6 +3443,7 @@ body { padding-block: 4px 0; }
 .vrow .eta b{font-size:1.9rem!important;line-height:1.05}
 #btn-map{width:44px!important;height:30px!important;min-width:0!important;min-height:0!important;padding:0!important;flex:0 0 44px;font-weight:800;font-size:.72rem;letter-spacing:.02em;display:inline-flex;align-items:center;justify-content:center}
 #btn-map[aria-pressed="true"]{background:#00B3FF;color:#00131F;border-color:#00B3FF}
+#btn-map[data-det="1"]{box-shadow:inset 0 0 0 2.5px #FFE600}
 #btn-zoom,#btn-mc{width:38px!important;height:38px!important;min-width:0!important;min-height:0!important;padding:0!important;flex:0 0 38px;font-weight:800;font-size:1rem;display:inline-flex;align-items:center;justify-content:center}
 #btn-mc[aria-pressed="true"]{background:#C6E000;color:#1B2200;border-color:#C6E000}
 #btn-mc[data-nosig="1"]{opacity:.55}
@@ -3563,6 +3682,8 @@ window.VMG_spd={feed:onPos};
 .dock>#d-sog,.dock>#d-vmg{display:flex!important;flex-direction:row!important;align-items:center;justify-content:space-between;flex:1 1 0;min-width:0;height:30px;box-sizing:border-box;padding:0 10px;border-radius:10px;border:1px solid;line-height:1;position:relative;color:#0B1400;font-family:var(--font-data);font-variant-numeric:tabular-nums}
 .dock>#d-sog{background:#DFFF00;border-color:#DFFF00}
 .dock>#d-vmg{background:#00D1FF;border-color:#00D1FF}
+.dock>#d-vmg[data-vb="g"]{background:#39FF14;border-color:#00C800}.dock>#d-vmg[data-vb="y"]{background:#FFF200;border-color:#C8B400}.dock>#d-vmg[data-vb="r"]{background:#FF1744;border-color:#B0002A}
+.c.vb-g{background:#39FF14!important;color:#000!important}.c.vb-y{background:#FFF200!important;color:#000!important}.c.vb-r{background:#FF1744!important;color:#000!important}
 .dock>#d-sog small,.dock>#d-vmg small{position:static;font-size:.62rem;font-weight:800;letter-spacing:.08em;color:rgba(0,0,0,.7)}
 .dock>#d-sog b,.dock>#d-vmg b{font-size:1.2rem;font-weight:800;letter-spacing:-.02em;padding:0}
 .dock>#btn-reset{flex:1 1 0;min-width:0}
@@ -3870,13 +3991,13 @@ var ov=null,iv=null,prevOv=['',''],prevY=0;
 function g(i){var e=document.getElementById(i);return e?e.textContent.replace(/\s+/g,' ').trim():'';}
 function num(t){var m=/(\d+)/.exec(t||'');return m?m[1]:'';}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
-var altLay=0,altTap=0;   // altra layline: scade dopo 10 s
+var altLay=0,altTap=0,aTap=0;   // altra layline: scade dopo 10 s
 function cell(cls,lab,val,sub,src,col){return '<div class="c '+cls+'" data-src="'+src+'"'+(col?' data-col="'+col+'"':'')+'>'+(lab?'<small>'+esc(lab)+'</small>':'')+'<b>'+esc(val)+'</b>'+(sub?'<i>'+esc(sub)+'</i>':'')+'</div>';}
 function pr3(pv){   // PRUA divisa in tre, senza titoli: prua, rotazione del vento (freccia verde o rossa) e rotazione media (freccia gialla), entrambe come differenza con il vento impostato
   var wl=window.VMG_wl||{},p3=function(n){if(n==null||!isFinite(n))return '\u2013';var r=Math.round(n);return (r>0?'+':(r<0?'\u2212':''))+String(Math.abs(r)).padStart(2,'0')+'\u00B0';};   // differenza con il vento impostato, in gradi con segno
   var cl=wl.side>0?'#39FF14':(wl.side<0?'#FF1744':'#8FA3AB');
   return '<div class="c pr3" data-src="rp-prua">'
-   +'<div class="p3"><span class="ar" style="visibility:hidden">\u25B2</span><b>'+pv+'</b></div>'
+   +'<div class="p3"><span class="ar" style="visibility:hidden">\u25B2</span><b>'+(function(){var w=wl.last!=null?wl.last:wl.mean;return w==null||!isFinite(w)?'\u2013':String(Math.round(w)%360).padStart(3,'0')+'\u00B0';})()+'</b></div>'
    +'<div class="p3"><span class="ar" style="color:'+cl+'">\u25B2</span><b>'+p3(wl.last==null?null:wl.side)+'</b></div>'
    +'<div class="p3"><span class="ar" style="color:#FFD400">\u25B2</span><b>'+p3(wl.dmean)+'</b></div>'
    +'</div>';
@@ -3887,7 +4008,7 @@ function btnCell(){   // copie dei pulsanti della base (XP, VIRA, B1, GT) e A so
   return '<div class="c bt">'
    +'<button type="button" class="pb" data-act="btn-add" data-b="btn-add" style="grid-column:span 2">XP</button>'
    +'<button type="button" class="pb vr" data-act="btn-vira" data-b="d-trgh" style="grid-column:span 2">'+tb(dxE)+tb(sxE)+'</button>'
-   +'<div class="pb" data-b="btn-auto" style="grid-column:span 2;pointer-events:none">A</div>'
+   +'<div class="pb" data-b="btn-auto" style="grid-column:span 2">A</div>'
    +'<button type="button" class="pb" data-act="btn-boa" data-b="btn-boa" style="grid-column:span 2">B1</button>'
    +'<button type="button" class="pb" data-act="btn-gate" data-b="btn-gate" style="grid-column:span 2">GT</button>'
    +'<button type="button" class="pb" data-act="btn-zoom" data-b="btn-zoom" style="grid-column:span 2">Z</button>'
@@ -3961,7 +4082,7 @@ function tgtCell(){
   return '<div class="gr">'
    +cell('','WIND',wd,'','btn-wind')+cell('','BUSSOLA',bus,'','mc-toast')+'<div class="h2">'+cell('','KNOT',ws||'–','','btn-wspd')+cell('','BEAT',bt,'MN','btn-beat')+'</div>'
    +cell('t2'+(qs.nd?' nd':''),poppa?'SX':'DX',qs.v,qs.s,'tack-l',qs.c)+cell('t2','GPS KT',gk,'','@spd-v')+cell('t2'+(qd.nd?' nd':''),poppa?'DX':'SX',qd.v,qd.s,'tack-r',qd.c)
-   +tgtCell()+cell('','VMG KN',vmg,'','d-vmg')+pr3(pm?pm[1]+'°':'–')
+   +tgtCell()+cell('vb-'+(window.VMG_vb||''),'VMG KN',vmg,window.VMG_vbp||'','d-vmg')+pr3(pm?pm[1]+'°':'–')
    +'<div class="w2">'+cell('notit','',main,subs.join(' · '),'verdict').replace(/<\/div>$/,'<button type="button" class="vq" data-act="btn-voice">V</button></div>')+btnCell()+'</div>'
    +'<div class="w2 l">'+cell('lay','STRATEGIA',sv,ss,'btn-regime')+'<div class="h3">'+cell('lay2',layLab,dv,laySub,'t-lay')+cell('cnt','COUNT',cnt,'','eta')+'</div>'+'</div>'
    +'</div>';
@@ -3995,6 +4116,8 @@ function open(){
   ov.addEventListener('pointerdown',function(e){
     var lc=e.target.closest&&e.target.closest('.c.lay2');
     if(lc){var nw=Date.now();if(nw-altTap<400&&window.VMG_layBoth){altLay=nw+10000;altTap=0;try{fill();}catch(x){}setTimeout(function(){try{if(ov)fill();}catch(x){}},10100);}else altTap=nw;return;}
+    var al=e.target.closest&&e.target.closest('[data-b="btn-auto"]');   // A in dashboard: doppio tocco = legenda dei colori come nel layout
+    if(al){var na=Date.now();if(na-aTap<400){aTap=0;try{if(window.VMG_legendA)window.VMG_legendA();}catch(x){}}else aTap=na;return;}
     var b=e.target.closest&&e.target.closest('button[data-act]');if(!b)return;e.preventDefault();
     var o=document.getElementById(b.getAttribute('data-act'));if(o&&!o.disabled){try{o.click();}catch(x){}try{if(navigator.vibrate)navigator.vibrate(20);}catch(x){}}
     setTimeout(function(){try{fill();}catch(x){}},120);});
@@ -4134,7 +4257,7 @@ function announce(){
   if(vc.fv===true)parts.push('VMG bassa');else if(vc.fv===false&&pVm===true)parts.push('VMG target');
   if(vc.fv===true||vc.fv===false)pVm=vc.fv;
   var rs=(window.VMG_wl||{}).side;
-  if(typeof rs==='number'&&isFinite(rs)&&Math.round(Math.abs(rs))>=3)parts.push('Vento ruotato a '+(rs>0?'destra ':'sinistra ')+Math.round(Math.abs(rs))+' gradi');
+  if(typeof rs==='number'&&isFinite(rs)&&Math.round(Math.abs(rs))>=3){parts.push('Vento ruotato a '+(rs>0?'destra ':'sinistra ')+Math.round(Math.abs(rs))+' gradi');if(poppa)parts.push('Maggior pressione mura '+(rs>0?'sinistra':'destra'));}   /* poppa: vento a destra = piu' pressione sulla mura di sinistra, e viceversa */
   if(parts.length)say(parts.join('. '),null,0,true);
 }
 function tick(){
