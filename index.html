@@ -1196,6 +1196,7 @@ body { padding-block: 4px 0; }
     var s0 = startPoint();
     var ax = both ? SX : (gm.comm ? XC : (gm.pin ? XP : SX));   // dove cade nel campo il punto di riferimento
     var W = function (p) { var q = rel(p, s0); var xr = q.x * cs - q.y * sn, yr = q.x * sn + q.y * cs; return { x: ax + xr * k, y: YL - yr * k }; };   // il mondo ruota: il beat è in alto
+    window.VMG_W = s0 ? W : null;   // lat/lon -> coordinate del campo (per marcare la zona azzurra)
     var rot = function (x, y) { return { x: x, y: y }; };   // il campo non ruota
 
     var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
@@ -1300,6 +1301,7 @@ body { padding-block: 4px 0; }
       zm = { H: H, bar: 20, dx: (bt.x - tg.x) / k, dy: (bt.y - tg.y) / k };
       vs = 2 * H * k; vx = tg.x - vs / 2; vy = tg.y - vs / 2; fs = vs / 800;
     })();
+    var gvs0 = vs, gvx0 = vx, gvy0 = vy, gfs0 = fs;   // vista intera del campo (prima dello zoom manuale Z): il goniometro resta disegnato cosi', fermo sullo schermo
     var lensK = 0, lensG = 100, zlv = zoomMan;   // lente CANCELLATA (resta solo il codice inattivo). Z: zoom di tutto il campo 3x, 6x, 9x; la mappa si ricarica alla scala adatta (mapApply)   // Z: 3 soli tocchi, tutti con lente: 2x, 4x, 6x; la lente mostra sempre 100 m di raggio intorno al suo centro (sullo schermo cresce con l'ingrandimento); lo zoom di tutta la vista non c'e' piu'
     (function () {   // ZOOM manuale: finestra piu' piccola, centrata sulla barca (ultimo punto)
       if (zlv < 1) return;   // fuori zoom: vista intera del campo
@@ -1308,6 +1310,10 @@ body { padding-block: 4px 0; }
       if (wm >= 400) bar = 100; else { var b0 = wm / 4, p0 = Math.pow(10, Math.floor(Math.log10(b0))), m0 = b0 / p0; bar = (m0 >= 5 ? 5 : m0 >= 2 ? 2 : 1) * p0; }
       zm = { H: wm / 2, bar: bar, dx: 0, dy: 0 }; vs = win; vx = bt.x - vs / 2; vy = bt.y - vs / 2; fs = vs / 800 * [1.3, 1.5, 1.7][zlv - 1];   // con lo zoom barche, boe, cerchi e numeri restano grandi (piu' del normale)
     })();
+    var zApplied = Math.abs(vs - gvs0) > 1e-6;   // lo zoom Z e' attivo
+    var fsB = zApplied ? vs / 800 : fs;   // BOE e layline: stessa grandezza sullo schermo del campo intero (nessun ingrandimento con lo zoom)
+    var gTf = zApplied ? 'translate(' + vx.toFixed(2) + ' ' + vy.toFixed(2) + ') scale(' + (vs / gvs0).toFixed(5) + ') translate(' + (-gvx0).toFixed(2) + ' ' + (-gvy0).toFixed(2) + ')' : '';   // dalla vista intera alla vista zoomata
+    var fb = function (n) { return (n * fsB).toFixed(1); };
     var f = function (n) { return (n * fs).toFixed(1); };
 
     var s = '<svg viewBox="' + vx.toFixed(1) + ' ' + vy.toFixed(1) + ' ' + vs.toFixed(1) + ' ' + vs.toFixed(1) + '" role="img" aria-label="Disegno di fondo orientato al vento, con linea di partenza e tracciato">';
@@ -1329,7 +1335,7 @@ body { padding-block: 4px 0; }
     // lay line di bolina dalla boa: mura a sinistra (rossa) e mura a dritta (verde)
     var mkW = boa1 && s0 ? W(boa1) : null;   // boa di bolina reale (dopo BOA 1): layline di bolina e simulazione partono da qui
     var mx = mkW ? +mkW.x.toFixed(1) : SX, my = mkW ? +mkW.y.toFixed(1) : SY - MARKD, LLEN = 2 * Rp;
-    s += '<circle class="bg-mark" cx="' + mx + '" cy="' + my + '" r="' + (zm ? (9 * fs).toFixed(1) : 17) + '"/>';   // la boa: BOA 1 se c'è, altrimenti posizione provvisoria
+    s += '<circle class="bg-mark" cx="' + mx + '" cy="' + my + '" r="' + (zApplied ? (17 * vs / gvs0).toFixed(1) : (zm ? (9 * fs).toFixed(1) : 17)) + '"/>';   // la boa: BOA 1 se c'è, altrimenti posizione provvisoria
     // strato indipendente: le lay line ruotano con il vento rispetto al campo fisso
     // salto di vento dedotto dalla prua: stima della nuova direzione con gli angoli della polare
     var hasShift = false, sdt = 0, wn = wind;
@@ -1416,6 +1422,7 @@ body { padding-block: 4px 0; }
 
     // goniometro trasparente: solo tacche nere e numeri ogni 10 gradi, nord in alto
     var mcRef = (window.VMG_mc && window.VMG_mc.on && window.VMG_mc.hdg != null) ? window.VMG_mc.hdg : wind, mcD = wind - mcRef;   // MC: l'anello ruota con la bussola, se non arriva resta l'angolo impostato (vento)
+    var fsKeepG = fs; if (zApplied) { fs = gfs0; s += '<g id="gonFix" transform="' + gTf + '">'; }   // GONIOMETRO FISSO: si disegna come nel campo intero e si porta sulla vista zoomata; tacche, numeri e frecce non cambiano con lo zoom
     for (var ga = 0; ga < 360; ga += 5) {
       var big = ga % 10 === 0;
       var gl = (big ? 13 : 7) * fs;
@@ -1455,10 +1462,11 @@ body { padding-block: 4px 0; }
       }
     });
     if (mcD) s += '</g>';
+    if (zApplied) { s += '</g>'; fs = fsKeepG; }
     // cancello: anello arancione dove è stato memorizzato (tratteggiato = posizione provvisoria, durante la prima poppa)
     if (gm.comm && (gate || fase % 2 === 1)) {
       var gW = gate ? W(gate) : { x: SX, y: YL };
-      s += '<circle class="svg-gate' + (gate ? '' : ' prov') + '" cx="' + gW.x.toFixed(1) + '" cy="' + gW.y.toFixed(1) + '" r="' + f(11) + '"/>';
+      s += '<circle class="svg-gate' + (gate ? '' : ' prov') + '" cx="' + gW.x.toFixed(1) + '" cy="' + gW.y.toFixed(1) + '" r="' + fb(11) + '"/>';
     }
     // simulazione: due percorsi (prima mura a dritta / a sinistra), mostrati una mura alla volta
     // scie del primo giro ferme: restano anche se SIMULA è spento o la pagina è stata riaperta
@@ -1747,12 +1755,12 @@ body { padding-block: 4px 0; }
 
     // PIN (celeste) e barca (rossa), agli incroci evidenziati
     if (pp) {
-      s += '<circle class="svg-pin" cx="' + pp.x.toFixed(1) + '" cy="' + pp.y.toFixed(1) + '" r="' + f(8) + '"/>';
-      s += '<circle class="svg-pin-ring" cx="' + pp.x.toFixed(1) + '" cy="' + pp.y.toFixed(1) + '" r="' + f(16) + '"/>';
+      s += '<circle class="svg-pin" cx="' + pp.x.toFixed(1) + '" cy="' + pp.y.toFixed(1) + '" r="' + fb(8) + '"/>';
+      s += '<circle class="svg-pin-ring" cx="' + pp.x.toFixed(1) + '" cy="' + pp.y.toFixed(1) + '" r="' + fb(16) + '"/>';
     }
     if (cp) {
-      s += '<path class="svg-comm" d="M0,' + f(-12) + ' L' + f(10.5) + ',' + f(9) + ' L' + f(-10.5) + ',' + f(9) + ' Z" transform="translate(' + cp.x.toFixed(1) + ' ' + cp.y.toFixed(1) + ')"/>';
-      s += '<circle class="svg-comm-ring" cx="' + cp.x.toFixed(1) + '" cy="' + cp.y.toFixed(1) + '" r="' + f(16) + '"/>';
+      s += '<path class="svg-comm" d="M0,' + fb(-12) + ' L' + fb(10.5) + ',' + fb(9) + ' L' + fb(-10.5) + ',' + fb(9) + ' Z" transform="translate(' + cp.x.toFixed(1) + ' ' + cp.y.toFixed(1) + ')"/>';
+      s += '<circle class="svg-comm-ring" cx="' + cp.x.toFixed(1) + '" cy="' + cp.y.toFixed(1) + '" r="' + fb(16) + '"/>';
     }
 
     s += '</g>';   // fine del campo (fldMain)
@@ -1994,9 +2002,111 @@ body { padding-block: 4px 0; }
     if (bgTrail.length && t - bgTrail[bgTrail.length - 1].t < 5000) return;
     bgTrail.push({ lat: lat, lon: lon, t: t });
     if (bgTrail.length > 1440) bgTrail.shift();
+    try { vgEval(); } catch (e) {}
     try { render(); } catch (e) {}
   };
   window.VMG_bgReset = function () { bgTrail = []; };
+  /* ---- VMG ANGOLO e VMG VELOCITA' (SOLO BOLINA) ----
+     REM valutazioni: ANG = cos(angolo al vento ora)/cos(angolo di riferimento) - 1 ; VEL = SOG ora / SOG di riferimento - 1 ;
+     media mobile degli ultimi 'win' secondi del bordo in corso, dopo 'warm' secondi di attesa (i primi 20 s di ogni bordo si scartano);
+     il riferimento si aggiorna (emivita ~90 s) solo se il bordo NON e' basso, altrimenti scende al massimo ~1% al minuto;
+     conferma dopo 'conf' controlli consecutivi; azzurro automatico se la velocita' sale e l'angolo resta stabile.
+     Le soglie sono modificabili e si azzerano SOLO a mano dal pannello (doppio tocco su ANG/VEL). Poppa: logica invariata. */
+  var VGP_DEF = { warm: 120, win: 60, aY: 2, aR: 5, aB: 1, vY: 3, vR: 6, vB: 2, z1: 5, z2: 6, z3: 8, zA: 3, zB: 2, conf: 2 };
+  function vgPar() {
+    var p = {}, k, u = null;
+    for (k in VGP_DEF) p[k] = VGP_DEF[k];
+    try { u = JSON.parse(localStorage.getItem('vmg-vg-par') || 'null'); } catch (e) { u = null; }
+    if (u) for (k in u) if (VGP_DEF.hasOwnProperty(k) && isFinite(+u[k]) && +u[k] >= 0) p[k] = +u[k];
+    return p;
+  }
+  window.VMG_vgDef = VGP_DEF; window.VMG_vgPar = vgPar;
+  window.VMG_vg = { valid: false, st: 'SPENTO', at: 0 };
+  var vgRef = null, vgLastAt = 0, vgNA = 0, vgNV = 0, vgBadA = false, vgBadV = false, vgAzN = 0, vgAzOn = false, vgAzAt = 0;
+  function vgAcos(x) { return Math.acos(Math.max(-1, Math.min(1, x))) * 180 / Math.PI; }
+  function vgSet(o) { var V = window.VMG_vg, k; for (k in V) delete V[k]; for (k in o) V[k] = o[k]; V.at = Date.now(); }
+  function vgClear() { vgRef = null; vgNA = vgNV = vgAzN = 0; vgBadA = vgBadV = false; vgAzOn = false; }
+  function vgMean(a, f) { var t = 0; a.forEach(function (x) { t += f(x); }); return t / a.length; }
+  function vgAzure() {   // segna come azzurra la maglia dove si trova la barca (come un tocco sul campo), una volta ogni 5 minuti
+    try {
+      if (!window.VMG_W || !bgTrail.length) return;
+      var q = window.VMG_W(bgTrail[bgTrail.length - 1]), CX = 410.5, CY = 597, DL = 186.25, s0c = CX + CY, c0c = CY - CX;
+      var zi = Math.floor((q.x + q.y - s0c) / DL), zj = Math.floor((q.y - q.x - c0c) / DL);
+      if (zi < -2 || zi > 1 || zj < -2 || zj > 1 || q.y < 317.5) return;
+      var key = zi + ',' + zj;
+      if (zonesManual[key] != null || autoZ[key]) return;
+      if (Date.now() - vgAzAt < 300000) return;
+      if (!canWrite(say)) return;
+      vgAzAt = Date.now();
+      var next = {}; Object.keys(zonesManual).forEach(function (k) { next[k] = zonesManual[k]; });
+      next[key] = 1; zonesManual = next; zoneFirst = firstZone(next); render();
+      db.doc('meta/zone').set({ zones: next, cells: Object.keys(next), first: zoneFirst || null }).catch(function (e) { say(writeFail(e)); });
+    } catch (e) {}
+  }
+  function vgEval() {
+    try {
+      var P = vgPar(), fase = (window.VMG_st || {}).fase, wz = window.VMG_wzNow;
+      if (typeof fase !== 'number' || fase % 2 !== 0 || fase >= 4) { vgClear(); vgSet({ valid: false, st: 'POPPA' }); return; }
+      if (wz == null || !isFinite(wz) || bgTrail.length < 3) { vgSet({ valid: false, st: 'ATTENDI', left: P.warm }); return; }
+      var S = [], i, a, b, dt, q, sog, cog, dev;
+      for (i = 1; i < bgTrail.length; i++) {   // campioni dai punti di sfondo (5 s): velocita' e rotta reali, solo mure di bolina
+        a = bgTrail[i - 1]; b = bgTrail[i]; dt = (b.t - a.t) / 1000;
+        if (dt < 0.5 || dt > 20) continue;
+        q = rel(b, a); sog = Math.sqrt(q.x * q.x + q.y * q.y) / dt * 3600 / 1852;
+        if (sog < 1) continue;
+        cog = norm360(bearing(q)); dev = ((cog - wz + 540) % 360) - 180;
+        if (Math.abs(dev) >= 90) continue;
+        S.push({ t: b.t, sog: sog, cog: cog, th: Math.abs(dev), sg: dev >= 0 ? 1 : -1 });
+      }
+      var n = S.length;
+      if (!n) { vgSet({ valid: false, st: 'DATI' }); return; }
+      var st0 = 0;   // inizio del bordo in corso: salto di rotta > 40 gradi, buco > 30 s o cambio di lato confermato da 2 campioni
+      for (i = 1; i < n; i++) {
+        var jump = Math.abs(((S[i].cog - S[i - 1].cog + 540) % 360) - 180);
+        if (jump > 40 || S[i].t - S[i - 1].t > 30000) st0 = i;
+        else if (S[i].sg !== S[i - 1].sg && i + 1 < n && S[i + 1].sg === S[i].sg) st0 = i;
+      }
+      var seg = S.slice(st0), t0 = seg[0].t, tl = seg[seg.length - 1].t, el = (tl - t0) / 1000;
+      if (!vgRef || vgRef.t0 !== t0) vgClear();
+      if (el < P.warm) { vgSet({ valid: false, st: 'ATTENDI', left: Math.max(1, Math.round(P.warm - el)) }); return; }
+      var s2 = seg.filter(function (x) { return x.t >= t0 + 20000; });
+      if (s2.length < 8) { vgSet({ valid: false, st: 'DATI' }); return; }
+      if (!vgRef) { var r0 = s2.slice(0, 24); vgRef = { t0: t0, S0: vgMean(r0, function (x) { return x.sog; }), C0: vgMean(r0, function (x) { return Math.cos(x.th * Math.PI / 180); }) }; }
+      var w = s2.filter(function (x) { return x.t >= tl - P.win * 1000; });
+      if (w.length < 8) { vgSet({ valid: false, st: 'DATI' }); return; }
+      var Sw = vgMean(w, function (x) { return x.sog; }), Cw = vgMean(w, function (x) { return Math.cos(x.th * Math.PI / 180); });
+      var angP = (Cw / vgRef.C0 - 1) * 100, velP = (Sw / vgRef.S0 - 1) * 100;
+      vgNA = angP <= -P.aR ? vgNA + 1 : 0; vgNV = velP <= -P.vR ? vgNV + 1 : 0;
+      if (vgNA >= P.conf) vgBadA = true; else if (angP >= -P.aB) vgBadA = false;
+      if (vgNV >= P.conf) vgBadV = true; else if (velP >= -P.vB) vgBadV = false;
+      var bandA = vgBadA || angP < -P.aR ? 'r' : (angP < -P.aY ? 'y' : 'g');
+      var bandV = vgBadV || velP < -P.vR ? 'r' : (velP < -P.vY ? 'y' : 'g');
+      var ws = (typeof wspd === 'number' && isFinite(wspd)) ? wspd : 10, zT = ws <= 8.5 ? P.z1 : (ws <= 12.5 ? P.z2 : P.z3);
+      if (!vgAzOn) {
+        if (velP >= zT && Math.abs(angP) <= P.zA) vgAzN++; else vgAzN = 0;
+        if (vgAzN >= P.conf) { vgAzOn = true; vgAzure(); }
+      } else if (velP < P.zB) { vgAzOn = false; vgAzN = 0; }
+      var now = Date.now(), dts = vgLastAt ? Math.max(1, Math.min(30, (now - vgLastAt) / 1000)) : 10; vgLastAt = now;
+      var al = 1 - Math.exp(-0.693 * dts / 90), mx = 0.0017 * dts / 10;
+      if (!vgBadA && !vgBadV) { vgRef.S0 += al * (Sw - vgRef.S0); vgRef.C0 += al * (Cw - vgRef.C0); }
+      else {
+        vgRef.S0 += Math.max(-mx * vgRef.S0, Math.min(mx * vgRef.S0, Sw - vgRef.S0));
+        vgRef.C0 += Math.max(-mx * vgRef.C0, Math.min(mx * vgRef.C0, Cw - vgRef.C0));
+      }
+      var S0 = vgRef.S0, C0 = vgRef.C0;
+      vgSet({ valid: true, st: 'OK', angP: angP, velP: velP, badA: vgBadA, badV: vgBadV, bad: vgBadA || vgBadV,
+        why: vgBadA && vgBadV ? 'ANGOLO E VELOCITÀ' : (vgBadA ? 'ANGOLO' : 'VELOCITÀ'), az: vgAzOn,
+        refS: S0, Sw: Sw, th0: vgAcos(C0), thw: vgAcos(Cw),
+        aLo: vgAcos(C0 * (1 + P.aR / 100)), aHi: vgAcos(C0 * (1 - P.aR / 100)), sLo: S0 * (1 - P.vR / 100), sHi: S0 * (1 + P.vR / 100),
+        zT: zT, bandA: bandA, bandV: bandV, n: w.length });
+    } catch (e) {}
+  }
+  window.VMG_vgEval = vgEval;
+  window.VMG_bgSet = function (a) { bgTrail = a || []; };
+  var _bgReset0 = window.VMG_bgReset;
+  window.VMG_bgReset = function () { _bgReset0(); vgClear(); };
+  setInterval(vgEval, 10000);
+
   function render() {
     recompute();
     applyPolar();
@@ -2089,6 +2199,7 @@ body { padding-block: 4px 0; }
     var pd = function (v) { return String(norm360(Math.round(v))).padStart(3, '0') + '°'; };
     var tw = TACK_L, dw = DOWN_L;   // valori di polare per i lati non attivi
     var wz = fase % 2 === 0 ? (wtr != null ? wtr : (layWind != null ? layWind : wind + lastRotL() + verbac)) : (layWind != null ? layWind : wind + lastRotL() + verbac);   // comprende VER/BAC come le layline   // bolina: tendenza; poppa: gialla congelata
+    window.VMG_wzNow = wz;   // direzione del vento calcolata (usata da ANG/VEL)
     $('tack-l').textContent = pd(wz - tw); $('tack-r').textContent = pd(wz + tw);
     $('tack-lb').textContent = pd(wz + 180 - dw); $('tack-rb').textContent = pd(wz + 180 + dw);
     if (li > 0 && gs != null && gs >= 0.5 && (windStored != null || est != null)) {
@@ -2150,7 +2261,15 @@ body { padding-block: 4px 0; }
         window.VMG_vbd = { cur: cur, spd: spd, tha: tha, tv: tv, up: up3, hdR: hdR, wz: wz };   // dati del confronto (per controllo)
         if (cur != null && tv != null && isFinite(tv) && tv > 0.5 && gs != null && isFinite(gs) && gs >= 2) { pc = (cur / tv - 1) * 100; vb = pc >= VB_OK ? 'g' : (pc >= VB_WARN ? 'y' : 'r'); }
       } catch (e) {}
+      try {
+        var vgc = window.VMG_vg;
+        if (up3 && vgc && vgc.valid) { var rk = { g: 0, y: 1, r: 2 }; vb = rk[vgc.bandA] >= rk[vgc.bandV] ? vgc.bandA : vgc.bandV; pc = null; }
+      } catch (e) {}
       window.VMG_vb = vb; window.VMG_vbp = pc == null ? '' : (pc >= 0 ? '+' : '\u2212') + Math.abs(Math.round(pc)) + '%';
+      try {
+        var vgd = window.VMG_vg;
+        if (up3 && vgd && vgd.valid) { var f1 = function (x) { return (x >= 0 ? '+' : '\u2212') + Math.abs(x).toFixed(1).replace('.', ',') + '%'; }; window.VMG_vbp = 'ANG ' + f1(vgd.angP) + ' · VEL ' + f1(vgd.velP); }
+      } catch (e) {}
       if (el) { if (vb) el.setAttribute('data-vb', vb); else el.removeAttribute('data-vb'); }
     })();
     if (gm.comm && gm.pin && rp.length) {
@@ -2284,6 +2403,13 @@ body { padding-block: 4px 0; }
         }
       }
     }
+    try {   // bolina: VMG bassa = ANG o VEL confermati (REM: la regola precedente, VMG/target < 90%, resta valida in poppa e durante l'attesa)
+      var vgv = window.VMG_vg;
+      if (fase % 2 === 0 && fase < 4 && vgv && vgv.valid && String(tVmg).indexOf('VERSO LA BOA') < 0) {
+        fVmg = !!vgv.bad;
+        tVmg = vgv.bad ? 'VMG BASSA · ' + vgv.why + ' · VIRA TRA ' + fmtT(60) : 'VMG OK · PROSEGUI · RIVALUTA TRA ' + fmtT(60);
+      }
+    } catch (e) {}
     $('s-fav').textContent = adv;
     // SALTI DI VENTO: il vento medio può restare fisso ma oscillare (brandeggio). Oscillante → si vira quando si è scarsi (rifiutati)
     // per stare sempre sul buono (in "lift"), senza entrare nello scarso per ragioni di geometria; persistente → lato verso cui gira il vento.
@@ -4079,11 +4205,47 @@ function tgtCell(){
     layLab='LAYLINE '+(oc==='R'?'DX':'SX');laySub='ALTRA';
     dv=(typeof os==='number'&&isFinite(os))?(os<=0?'OLTRE':(Math.floor(os/60)+':'+('0'+Math.round(os%60)).slice(-2))):'\u2013';
   }
+  /* VMG grande in dashboard (bolina): ANG e VEL con variazione %, e sotto minimo|media|massimo; in poppa resta la cella VMG di prima */
+  function f1(x){var r=Math.round(x*10)/10;return (r>=0?'+':'\u2212')+Math.abs(r).toFixed(1).replace('.',',')+'%';}
+  function c1(x){return (+x).toFixed(1).replace('.',',');}
+  function mm(sc){sc=Math.max(0,Math.round(sc));return Math.floor(sc/60)+':'+('0'+(sc%60)).slice(-2);}
+  var vgd=window.VMG_vg||{},angC='',velC='',vmOne='';
+  if(!poppa&&vgd.st&&vgd.st!=='POPPA'&&vgd.st!=='SPENTO'){
+    if(vgd.valid){angC=cell('vb-'+vgd.bandA,'VMG ANG',f1(vgd.angP),Math.round(vgd.aLo)+'|'+Math.round(vgd.th0)+'|'+Math.round(vgd.aHi),'d-vmg');velC=cell('vb-'+vgd.bandV,'VMG VEL',f1(vgd.velP),c1(vgd.sLo)+'|'+c1(vgd.refS)+'|'+c1(vgd.sHi),'d-vmg');}
+    else{var vlf=vgd.st==='ATTENDI'?mm((vgd.left||0)-(Date.now()-(vgd.at||Date.now()))/1000):'DATI',vlv=vgd.st==='ATTENDI'?'ATT':'\u2013';angC=cell('vb-w','VMG ANG',vlv,vlf,'d-vmg');velC=cell('vb-w','VMG VEL',vlv,vlf,'d-vmg');}
+  }else vmOne='<div class="vm1">'+cell('vb-'+(window.VMG_vb||''),'VMG KN',vmg,window.VMG_vbp||'','d-vmg')+'</div>';   /* poppa: cella VMG di prima, alta due righe */
+  /* PERFORMANCE = BUONO / SCARSO, in acido (verde = buono, rosso = scarso), basato sull'ANGOLO e non sulla velocità.
+     Bolina: BUONO/SCARSO del salto di bordo (gradi) + banda rossa di VMG ANG = SCARSO. Poppa: una sola indicazione di PRESSIONE, senza mura:
+     vento ruotato a dx = più pressione sulla mura SX (e viceversa); BUONO se si naviga sul lato con più pressione, SCARSO se sull'altro. */
+  var perfV='\u2013',perfS='VMG ANG',perfCol='';
+  try{
+    var shp=window.VMG_shift||{},vgp=window.VMG_vg||{};
+    var fSg=function(b,u){var r=Math.round(b);return (r>0?'+':(r<0?'\u2212':''))+Math.abs(r)+(u||'');};
+    if(!poppa){
+      var angBad=!!(vgp.valid&&vgp.bandA==='r'),so=shp.out,hasB=(typeof shp.b==='number'&&isFinite(shp.b));
+      if(so==='SCARSO'||angBad){perfV='SCARSO';perfCol='r';perfS=(so==='SCARSO'&&hasB)?fSg(shp.b,shp.u):(vgp.valid?f1(vgp.angP):'VMG ANG');}
+      else if(so==='BUONO'){perfV='BUONO';perfCol='g';perfS=hasB?fSg(shp.b,shp.u):'VMG ANG';}
+      else{perfV=(so==='RAFFICA')?'RAFFICA':((so==='STABILE'||vgp.valid)?'STABILE':'\u2013');perfS=vgp.valid?f1(vgp.angP):'VMG ANG';}
+    }else{
+      var wlp=(window.VMG_wl||{}).side;perfS='PRESSIONE';
+      if(typeof wlp==='number'&&isFinite(wlp)&&Math.round(Math.abs(wlp))>=3&&typeof shp.star==='boolean'){
+        var onSx=(shp.star===false),sxMore=(wlp>0),gp=(onSx===sxMore);
+        perfV=gp?'BUONO':'SCARSO';perfCol=gp?'g':'r';
+      }else perfV='STABILE';
+    }
+  }catch(e){}
+  var perfC=cell('perf','PERFORMANCE',perfV,perfS,'rp-prua',perfCol);
+  var q4='<div class="c bt q4">'
+   +'<button type="button" class="pb" data-act="btn-voice" data-b="btn-voice">V</button>'
+   +'<button type="button" class="pb" data-act="btn-manual" data-b="btn-manual">D</button>'
+   +'<button type="button" class="pb" data-act="btn-map" data-b="btn-map">M</button>'
+   +'<button type="button" class="pb" data-act="btn-mc" data-b="btn-mc">MC</button></div>';
+  var vcell=cell('notit','',main,subs.join(' · '),'verdict');
   return '<div class="gr">'
    +cell('','WIND',wd,'','btn-wind')+cell('','BUSSOLA',bus,'','mc-toast')+'<div class="h2">'+cell('','KNOT',ws||'–','','btn-wspd')+cell('','BEAT',bt,'MN','btn-beat')+'</div>'
-   +cell('t2'+(qs.nd?' nd':''),poppa?'SX':'DX',qs.v,qs.s,'tack-l',qs.c)+cell('t2','GPS KT',gk,'','@spd-v')+cell('t2'+(qd.nd?' nd':''),poppa?'DX':'SX',qd.v,qd.s,'tack-r',qd.c)
-   +tgtCell()+cell('vb-'+(window.VMG_vb||''),'VMG KN',vmg,window.VMG_vbp||'','d-vmg')+pr3(pm?pm[1]+'°':'–')
-   +'<div class="w2">'+cell('notit','',main,subs.join(' · '),'verdict').replace(/<\/div>$/,'<button type="button" class="vq" data-act="btn-voice">V</button></div>')+btnCell()+'</div>'
+   +perfC+(vmOne||angC)+cell('t2','GPS KT',gk,'','@spd-v')   /* REM: le caselle BUONO/SCARSO per mura sono tolte dalla dashboard (il calcolo resta per voce, verdetto e campo) */
+   +tgtCell()+velC+'<div class="wr"><small>WIND ROTATION</small>'+pr3(pm?pm[1]+'°':'–')+'</div>'
+   +'<div class="w2"><div class="vl">'+vcell+q4+'</div>'+btnCell()+'</div>'
    +'<div class="w2 l">'+cell('lay','STRATEGIA',sv,ss,'btn-regime')+'<div class="h3">'+cell('lay2',layLab,dv,laySub,'t-lay')+cell('cnt','COUNT',cnt,'','eta')+'</div>'+'</div>'
    +'</div>';
 }
@@ -4125,7 +4287,7 @@ function open(){
   var st=document.createElement('style');st.id='v-pop-css';
   st.textContent='#v-pop{position:fixed;left:0;right:0;bottom:0;height:40vh;z-index:99998;background:#0a1216;border-top:3px solid #E0F000;border-radius:14px 14px 0 0;padding:5px 5px calc(5px + env(safe-area-inset-bottom,0px));box-sizing:border-box;display:flex;touch-action:none;overscroll-behavior:contain}'
   +'#v-pop .card{position:relative;flex:1;display:flex;min-width:0}#v-pop .body{flex:1;display:flex;min-width:0}'
-  +'#v-pop .gr{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1fr 1.2fr .9fr 1.45fr 1fr;gap:3px;min-width:0}'
+  +'#v-pop .gr{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1fr 1.15fr 1.15fr 1.35fr 1fr;gap:3px;min-width:0}'
   +'#v-pop .w2{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:4px;min-width:0}#v-pop .w2.l{grid-template-columns:1fr 1fr}#v-pop .h2{display:grid;grid-template-columns:1fr 1fr;gap:3px;min-width:0}#v-pop .h3{display:grid;grid-template-columns:3fr 1fr;gap:3px;min-width:0}#v-pop .h3 .cnt b{font-size:clamp(.8rem,3vh,1.2rem)}#v-pop .notit i{font-size:clamp(.5rem,1.6vh,.7rem);line-height:1.1;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;max-width:100%}#v-pop .h2 .c b{font-size:clamp(.8rem,3.2vh,1.25rem)}'
   +'#v-pop .c{background:#12222a;border:2px solid #2c4650;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1px 2px;gap:1px;min-width:0;overflow:hidden;text-align:center;line-height:1}'
   +'#v-pop .c small{font:800 clamp(.48rem,1.5vh,.66rem) system-ui,sans-serif;letter-spacing:.1em;color:#E0F000}'
@@ -4160,6 +4322,19 @@ function open(){
   +'#v-pop .notit{position:relative}#v-pop .vq{position:absolute;right:3px;top:3px;width:min(34cqh,12cqw);height:min(34cqh,12cqw);min-width:30px;min-height:30px;box-sizing:border-box;border:2px solid;border-radius:7px;font:800 min(22cqh,8cqw)/1 system-ui,sans-serif;padding:0;display:flex;align-items:center;justify-content:center;touch-action:manipulation}'
   +'#v-pop .notit b{font-size:min(36cqh,10cqw)}#v-pop .notit small,#v-pop .notit i{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;font-size:min(22cqh,7.2cqw)!important;line-height:1.08!important;text-align:center}'
   +'#v-pop .cnt b{font-size:min(44cqh,30cqw)}'
+  +'}';
+  st.textContent+='#v-pop .vm1{grid-row:span 2;display:grid;min-width:0}#v-pop .vl{display:grid;grid-template-columns:minmax(0,1fr) 36%;gap:3px;min-width:0}'
+  +'#v-pop .wr{display:grid;grid-template-rows:auto minmax(0,1fr);gap:1px;min-width:0}#v-pop .wr>small{font:800 clamp(.5rem,1.7vh,.72rem) system-ui,sans-serif;letter-spacing:.1em;color:#E0F000;text-align:center;line-height:1}';
+  st.textContent+='@supports (container-type:size){'   /* scritte piu grandi */
+  +'#v-pop .c small{font-size:min(23cqh,16cqw)}#v-pop .c b{font-size:min(52cqh,26cqw)}#v-pop .c i{font-size:min(20cqh,12cqw)}'
+  +'#v-pop .h2 .c small,#v-pop .cnt small{font-size:min(23cqh,22cqw)}#v-pop .h2 .c b{font-size:min(52cqh,34cqw)}#v-pop .h2 .c i{font-size:min(20cqh,26cqw)}'
+  +'#v-pop .t2 small{font-size:min(21cqh,16cqw)}#v-pop .t2 b{font-size:min(70cqh,34cqw)}'
+  +'#v-pop .lay b{font-size:min(52cqh,11.5cqw)}#v-pop .lay small{font-size:min(23cqh,15cqw)}#v-pop .lay i{font-size:min(28cqh,8.2cqw)}'
+  +'#v-pop .pr3 .p3 b{font-size:min(44cqh,13.5cqw)}#v-pop .pr3 .ar{font-size:min(32cqh,11cqw)}'
+  +'#v-pop .c.perf small{font-size:min(23cqh,10.5cqw)}'
+  +'#v-pop .c.perf b{font-size:min(36cqh,15.5cqw);letter-spacing:0;white-space:nowrap}'
+  +'#v-pop .notit b{font-size:min(44cqh,17cqw)}#v-pop .cnt b{font-size:min(50cqh,34cqw)}'
+  +'#v-pop .c.bt.q4{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}#v-pop .q4 .pb{font-size:min(26cqh,26cqw)}'
   +'}';
   document.head.appendChild(st);
   prevOv=[document.documentElement.style.overflow,document.body.style.overflow,document.body.style.paddingBottom];prevY=window.pageYOffset||0;
@@ -4235,7 +4410,7 @@ paint();
 /* tempo di riferimento detto sempre così: sotto 30 s "ora", da 30 s a 1 minuto "1 minuto", poi minuti arrotondati */
 function ref(sec){if(sec==null||!isFinite(sec))return null;if(sec<30)return 'ora';if(sec<90)return '1 minuto';return Math.round(sec/60)+' minuti';}
 function parseTra(t){var m=/TRA\s*(\d+)\s*min\s*(?:(\d+)\s*s)?|TRA\s*(\d+)\s*s/i.exec(t||'');if(m)return m[3]!=null?+m[3]:((+m[1])*60+(m[2]?+m[2]:0));var m2=/TRA\s*(\d+):(\d+)/.exec(t||'');return m2?(+m2[1])*60+(+m2[2]):null;}
-var pFase=null,pAuto='',pOver=false,pVm=null,pPop=null,pPopFase=null,lastN=null,pendAt=0,pVt=null;
+var pBad=false,pAzV=false,pFase=null,pAuto='',pOver=false,pVm=null,pPop=null,pPopFase=null,lastN=null,pendAt=0,pVt=null;
 /* aggiornamento vocale a ogni punto di coordinate VERO (non la scia di sfondo): una sola frase con tutto */
 function announce(){
   var vc=window.VMG_vc||{},st0=window.VMG_st||{},fase=st0.fase,poppa=(typeof fase==='number')&&fase%2===1;
@@ -4254,8 +4429,18 @@ function announce(){
   if(tb!=null&&tb>0&&tb<=150)parts.push((poppa?'Gate ':'Boa ')+ref(tb));
   var so=(window.VMG_shift||{}).out||'';
   if(so==='BUONO')parts.push('Buono');else if(so==='SCARSO')parts.push('Scarso');
-  if(vc.fv===true)parts.push('VMG bassa');else if(vc.fv===false&&pVm===true)parts.push('VMG target');
-  if(vc.fv===true||vc.fv===false)pVm=vc.fv;
+  var vgx=window.VMG_vg||{};
+  if(!poppa){   /* bolina: VMG angolo / VMG velocità (media mobile), niente voce durante i 2 minuti di attesa */
+    if(vgx.valid){
+      if(vgx.badA&&so!=='SCARSO')parts.push('VMG angolo bassa');
+      if(vgx.badV)parts.push('VMG velocità bassa');
+      if(!vgx.bad&&pBad===true)parts.push('VMG target');
+      pBad=!!vgx.bad;
+    }
+  }else{   /* poppa: regola invariata */
+    if(vc.fv===true)parts.push('VMG bassa');else if(vc.fv===false&&pVm===true)parts.push('VMG target');
+    if(vc.fv===true||vc.fv===false)pVm=vc.fv;
+  }
   var rs=(window.VMG_wl||{}).side;
   if(typeof rs==='number'&&isFinite(rs)&&Math.round(Math.abs(rs))>=3){parts.push('Vento ruotato a '+(rs>0?'destra ':'sinistra ')+Math.round(Math.abs(rs))+' gradi');if(poppa)parts.push('Maggior pressione mura '+(rs>0?'sinistra':'destra'));}   /* poppa: vento a destra = piu' pressione sulla mura di sinistra, e viceversa */
   if(parts.length)say(parts.join('. '),null,0,true);
@@ -4276,6 +4461,7 @@ function tick(){
     var over=/OLTRE LA LAYLINE/.test(vc.vt||'')||(!poppa&&typeof window.VMG_nearD==='number'&&window.VMG_nearD<0);
     if(over&&!pOver)say('Oltre la layline','over',30000);
     pOver=over;
+    var vgz=(window.VMG_vg||{}).az===true;if(vgz&&!pAzV)say('Pressione, zona azzurra','vgz',60000);pAzV=vgz;
     if(typeof fase==='number'){
       if(pFase!==null&&fase>pFase){if(fase===1)say('Boa uno',null,0);else if(fase===2)say('Gate',null,0);}
       if(poppa){
@@ -4337,3 +4523,127 @@ b.addEventListener('click',function(e){
 },true);
 })();
 </script>
+
+<style>
+/* ANG / VEL: i due pulsanti al posto della cella VMG, solo in bolina */
+#d-vmg #vm-two{display:none}
+.dock>#d-vmg[data-two="1"]{background:transparent!important;border-color:transparent!important;padding:0!important;gap:3px;justify-content:stretch;flex:2.3 1 0!important}
+.dock>#d-sog{flex:.9 1 0}
+.dock>#d-vmg[data-two="1"]>small,.dock>#d-vmg[data-two="1"]>b{display:none!important}
+.dock>#d-vmg[data-two="1"] #vm-two{display:flex;flex:1 1 0;min-width:0;height:100%;gap:3px}
+#vm-two .vmb{flex:1 1 0;min-width:0;box-sizing:border-box;border-radius:10px;border:1px solid #00A6C8;background:#00D1FF;color:#0B1400;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;font-family:var(--font-data);font-variant-numeric:tabular-nums;padding:0 2px;overflow:hidden;cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#vm-two .vmb b{font-size:.74rem;font-weight:800;letter-spacing:.02em;white-space:nowrap}
+#vm-two .vmb i{font-style:normal;font-size:.56rem;font-weight:700;white-space:nowrap;opacity:.85}
+#vm-two .vmb[data-b="g"]{background:#39FF14;border-color:#00C800}
+#vm-two .vmb[data-b="y"]{background:#FFF200;border-color:#C8B400}
+#vm-two .vmb[data-b="r"]{background:#FF1744;border-color:#B0002A}
+#vm-two .vmb[data-b="w"]{background:#00D1FF;border-color:#00A6C8}
+#vm-two .vmb[data-az="1"]{box-shadow:0 0 0 2px #00D1FF inset}
+#vm-two .vmb[data-cal="1"]{outline:1px dashed #0B1400;outline-offset:-3px}
+#vg-ov{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:max(10px,env(safe-area-inset-top,0px)) 10px 10px}
+#vg-ov[hidden]{display:none!important}
+#vg-ov .vgp{width:100%;max-width:420px;box-sizing:border-box;background:#0E1620;color:#fff;border:1px solid #00D1FF;border-radius:14px;padding:12px;font-family:var(--font-data,system-ui)}
+#vg-ov h3{margin:0 0 8px;font-size:.95rem;letter-spacing:.06em;text-transform:uppercase;color:#00D1FF}
+#vg-ov .vgg{display:grid;grid-template-columns:1fr 84px;gap:5px 8px;align-items:center}
+#vg-ov label{font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#C9D6E2}
+#vg-ov input{width:100%;box-sizing:border-box;font-size:16px;padding:4px 6px;border-radius:8px;border:1px solid #3B4B5C;background:#07101A;color:#fff;text-align:right;font-variant-numeric:tabular-nums}
+#vg-ov #vg-live{margin:10px 0 6px;padding:6px 8px;border-radius:8px;background:#07101A;font-size:.72rem;line-height:1.35;text-transform:uppercase;color:#DFFF00;white-space:pre-line}
+#vg-ov .vgb{display:flex;gap:8px;margin-top:8px}
+#vg-ov .vgb button{flex:1 1 0;min-height:42px;border-radius:10px;border:1px solid;font-weight:800;letter-spacing:.06em;font-size:.82rem;color:#0B1400;cursor:pointer}
+#vg-ov #vg-save{background:#39FF14;border-color:#00C800}
+#vg-ov #vg-reset{background:#FF1744;border-color:#B0002A;color:#fff}
+#vg-ov #vg-close{background:#00D1FF;border-color:#00A6C8}
+</style>
+<script>
+(function(){
+'use strict';
+var FIELDS=[['warm','ATTESA PRIMA ANALISI (S)',30,600,5],['win','FINESTRA DI MEDIA (S)',20,180,5],
+['aY','ANG GIALLO (%)',0.5,20,0.5],['aR','ANG ROSSO (%)',0.5,30,0.5],['aB','ANG RIENTRO (%)',0,20,0.5],
+['vY','VEL GIALLO (%)',0.5,20,0.5],['vR','VEL ROSSO (%)',0.5,30,0.5],['vB','VEL RIENTRO (%)',0,20,0.5],
+['z1','AZZURRO VENTO ≤8 KN (%)',1,30,0.5],['z2','AZZURRO VENTO 9-12 KN (%)',1,30,0.5],['z3','AZZURRO VENTO >12 KN (%)',1,30,0.5],
+['zA','AZZURRO ANGOLO STABILE (%)',0.5,15,0.5],['zB','AZZURRO RIENTRO (%)',0,20,0.5],['conf','CONFERME (N)',1,6,1]];
+var d=document.getElementById('d-vmg');if(!d)return;
+var two=document.createElement('div');two.id='vm-two';
+two.innerHTML='<div class="vmb" data-k="a" role="button" aria-label="VMG ANGOLO"><b>ANG</b><i>–</i></div><div class="vmb" data-k="v" role="button" aria-label="VMG VELOCITÀ"><b>VEL</b><i>–</i></div>';
+d.appendChild(two);
+var bA=two.children[0],bV=two.children[1];
+function comma(x,dec){return (+x).toFixed(dec).replace('.',',');}
+function fp(x){var r=Math.round(x*10)/10;return (r>=0?'+':'\u2212')+Math.abs(r).toFixed(1).replace('.',',')+'%';}
+function mmss(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2);}
+function differs(){try{var P=window.VMG_vgPar(),D=window.VMG_vgDef,k;for(k in D)if(Math.abs(P[k]-D[k])>1e-9)return true;}catch(e){}return false;}
+function paint(b,band,l1,l2,az,cal){b.setAttribute('data-b',band||'w');b.firstChild.textContent=l1;b.lastChild.textContent=l2;if(az)b.setAttribute('data-az','1');else b.removeAttribute('data-az');if(cal)b.setAttribute('data-cal','1');else b.removeAttribute('data-cal');}
+function upd(){
+  try{
+    var st=window.VMG_st||{},fase=st.fase,on=typeof fase==='number'&&fase%2===0&&fase<4;
+    if(on)d.setAttribute('data-two','1');else d.removeAttribute('data-two');
+    if(!on)return;
+    var V=window.VMG_vg||{},cal=differs(),az=V.az===true;
+    if(V.valid){
+      paint(bA,V.bandA,'ANG '+fp(V.angP),Math.round(V.aLo)+'|'+Math.round(V.th0)+'|'+Math.round(V.aHi),az,cal);
+      paint(bV,V.bandV,'VEL '+fp(V.velP),comma(V.sLo,1)+'|'+comma(V.refS,1)+'|'+comma(V.sHi,1),az,cal);
+    }else if(V.st==='ATTENDI'){
+      var left=(V.left||0)-(Date.now()-(V.at||Date.now()))/1000;
+      paint(bA,'w','ANG ATT',mmss(left),false,cal);paint(bV,'w','VEL ATT',mmss(left),false,cal);
+    }else{
+      paint(bA,'w','ANG –','DATI',false,cal);paint(bV,'w','VEL –','DATI',false,cal);
+    }
+  }catch(e){}
+}
+setInterval(upd,1000);upd();
+/* un tocco: dettaglio nella riga di stato · doppio tocco: pannello di taratura */
+var ov=document.createElement('div');ov.id='vg-ov';ov.hidden=true;
+ov.innerHTML='<div class="vgp"><h3>TARATURA VMG BOLINA</h3><div class="vgg" id="vg-fields"></div><div id="vg-live"></div><div class="vgb"><button type="button" id="vg-save">SALVA</button><button type="button" id="vg-reset">RESET</button><button type="button" id="vg-close">CHIUDI</button></div></div>';
+document.body.appendChild(ov);
+var fl=ov.querySelector('#vg-fields');
+FIELDS.forEach(function(f){var l=document.createElement('label');l.textContent=f[1];l.setAttribute('for','vgf-'+f[0]);var i=document.createElement('input');i.id='vgf-'+f[0];i.type='number';i.inputMode='decimal';i.min=f[2];i.max=f[3];i.step=f[4];fl.appendChild(l);fl.appendChild(i);});
+function fill(P){FIELDS.forEach(function(f){document.getElementById('vgf-'+f[0]).value=P[f[0]];});}
+var liveT=null;
+function live(){
+  var V=window.VMG_vg||{},t;
+  if(V.valid)t='MEDIA VELOCITÀ '+comma(V.refS,1)+' KN · ORA '+comma(V.Sw,1)+' KN ('+fp(V.velP)+')\nINTERVALLO VEL '+comma(V.sLo,1)+' – '+comma(V.sHi,1)+' KN\nMEDIA ANGOLO '+Math.round(V.th0)+'° · ORA '+Math.round(V.thw)+'° ('+fp(V.angP)+')\nINTERVALLO ANG '+Math.round(V.aLo)+'° – '+Math.round(V.aHi)+'°\nSOGLIA AZZURRO '+V.zT+'%'+(V.az?' · AZZURRO ATTIVO':'');
+  else if(V.st==='ATTENDI')t='ANALISI IN ATTESA: MANCANO '+mmss((V.left||0)-(Date.now()-(V.at||Date.now()))/1000);
+  else if(V.st==='POPPA')t='SOLO BOLINA: IN POPPA IL VMG RESTA COME PRIMA';
+  else t='DATI INSUFFICIENTI (SERVONO PUNTI DI SFONDO A VELOCITÀ ≥1 KN IN BOLINA)';
+  document.getElementById('vg-live').textContent=t;
+}
+function open(){fill(window.VMG_vgPar());live();ov.hidden=false;clearInterval(liveT);liveT=setInterval(live,1000);}
+function close(){ov.hidden=true;clearInterval(liveT);liveT=null;}
+document.getElementById('vg-close').addEventListener('click',close);
+ov.addEventListener('click',function(e){if(e.target===ov)close();});
+document.getElementById('vg-save').addEventListener('click',function(){
+  var o={},ok=true;
+  FIELDS.forEach(function(f){var v=parseFloat(String(document.getElementById('vgf-'+f[0]).value).replace(',','.'));if(!isFinite(v)||v<f[2]||v>f[3])ok=false;o[f[0]]=v;});
+  if(!ok){document.getElementById('vg-live').textContent='VALORI NON VALIDI: CONTROLLA I CAMPI';return;}
+  try{localStorage.setItem('vmg-vg-par',JSON.stringify(o));}catch(e){}
+  try{window.VMG_vgEval();}catch(e){}
+  upd();document.getElementById('vg-live').textContent='SALVATO. VALE DAL PROSSIMO CONTROLLO.';
+});
+document.getElementById('vg-reset').addEventListener('click',function(){   /* reset SOLO a mano */
+  try{localStorage.removeItem('vmg-vg-par');}catch(e){}
+  fill(window.VMG_vgDef);try{window.VMG_vgEval();}catch(e){}
+  upd();document.getElementById('vg-live').textContent='RIMESSI I VALORI INIZIALI.';
+});
+var lastTap=0,tm=null;
+function single(){
+  try{
+    var V=window.VMG_vg||{},el=document.getElementById('status');if(!el)return;
+    if(V.valid)el.textContent=('ANG '+fp(V.angP)+' · ANGOLO MEDIO '+Math.round(V.th0)+'° (INTERVALLO '+Math.round(V.aLo)+'°–'+Math.round(V.aHi)+'°) · VEL '+fp(V.velP)+' · VELOCITÀ MEDIA '+comma(V.refS,1)+' KN (INTERVALLO '+comma(V.sLo,1)+'–'+comma(V.sHi,1)+')').toUpperCase();
+    else if(V.st==='ATTENDI')el.textContent='VMG ANG/VEL: ANALISI TRA '+mmss((V.left||0)-(Date.now()-(V.at||Date.now()))/1000);
+    else el.textContent='VMG ANG/VEL: '+(V.st==='POPPA'?'SOLO BOLINA':'DATI INSUFFICIENTI');
+  }catch(e){}
+}
+two.addEventListener('click',function(e){
+  e.stopPropagation();
+  var n=Date.now();
+  if(n-lastTap<350){clearTimeout(tm);lastTap=0;open();return;}
+  lastTap=n;clearTimeout(tm);tm=setTimeout(single,360);
+});
+})();
+</script>
+<style>
+#v-pop .vm2{grid-column:1/3}#v-pop .vm2.one{grid-template-columns:1fr}
+#v-pop .bw{grid-column:1/3;display:grid;min-width:0}
+.c.vb-w{background:#00D1FF!important;color:#000!important}
+#v-pop .c.vb-g b,#v-pop .c.vb-y b,#v-pop .c.vb-r b,#v-pop .c.vb-w b{color:#000}
+#v-pop .c.vb-g small,#v-pop .c.vb-y small,#v-pop .c.vb-r small,#v-pop .c.vb-w small,#v-pop .c.vb-g i,#v-pop .c.vb-y i,#v-pop .c.vb-r i,#v-pop .c.vb-w i{color:#000}
+</style>
