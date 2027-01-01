@@ -996,8 +996,7 @@ body { padding-block: 4px 0; }
     for (var li2 = 0; li2 < 4; li2++) {
             // stesse coordinate sui lati bassi, in carattere normale (non grassetto)
       var pl2 = ptL(s0 + DL * (li2 - 2 + 0.5), c0 + 2 * DL + 20), pn2 = ptL(s0 + 2 * DL + 20, c0 + DL * (li2 - 2 + 0.5));
-      g += '<text class="bg-zone-t" style="font-size:32px;font-weight:500" text-anchor="middle" dominant-baseline="central" x="' + pl2.x.toFixed(1) + '" y="' + pl2.y.toFixed(1) + '">' + 'ABCD'.charAt(li2) + '</text>';
-      g += '<text class="bg-zone-t" style="font-size:32px;font-weight:500" text-anchor="middle" dominant-baseline="central" x="' + pn2.x.toFixed(1) + '" y="' + pn2.y.toFixed(1) + '">' + (li2 + 1) + '</text>';
+      /* REM: lettere A-D e numeri 1-4 sul campo tolti su richiesta (le zone A-D / 1-4 restano nei calcoli) */
     }
     g += seg(317.5, 317.5, 503.5, 317.5);
     g += seg(317.4, 876.4, 503.6, 876.4);
@@ -3029,7 +3028,12 @@ body { padding-block: 4px 0; }
   $('btn-zoom').addEventListener('click', function () {
     // ogni tocco sale di un livello e la vista resta quella scelta (niente ritorno automatico ne' giro): due tocchi veloci (sotto 0,35 s) tornano alla vista intera
     var nz = Date.now(), dbl = window.__zt0 && nz - window.__zt0 < 350; window.__zt0 = dbl ? 0 : nz;
-    if (dbl) zoomMan = 0; else zoomMan = Math.min(3, zoomMan + 1);   // livelli: 1x, 1,25x, 2,5x, 3,75x, 5x, 7,5x, 10x; dopo l'ultimo si resta a 10x, si torna a zero solo con il doppio tocco
+    if (dbl) { zoomMan = 0; window.__zdir = 1; }
+    else {   // tocchi singoli: 3x > 6x > 9x e poi si scende un livello alla volta (6x > 3x > intero), poi si risale; il doppio tocco torna subito all'intero
+      var zd = window.__zdir || 1; if (zoomMan === 0) zd = 1;
+      var nzl = zoomMan + zd; if (nzl > 3) { zd = -1; nzl = 2; }
+      window.__zdir = zd; zoomMan = nzl;
+    }
     $('btn-zoom').setAttribute('aria-pressed', zoomMan ? 'true' : 'false'); $('btn-zoom').setAttribute('data-z', String(zoomMan)); render();
   });
   $('btn-sim').addEventListener('click', function () {
@@ -4234,19 +4238,20 @@ function tgtCell(){
       }else perfV='STABILE';
     }
   }catch(e){}
-  var perfC=cell('perf','PERFORMANCE',perfV,perfS,'rp-prua',perfCol);
+  var perfC=cell('perf','PERFORMANCE',perfV,perfS,'rp-prua',perfCol||'y');
   var q4='<div class="c bt q4">'
    +'<button type="button" class="pb" data-act="btn-voice" data-b="btn-voice">V</button>'
    +'<button type="button" class="pb" data-act="btn-manual" data-b="btn-manual">D</button>'
    +'<button type="button" class="pb" data-act="btn-map" data-b="btn-map">M</button>'
    +'<button type="button" class="pb" data-act="btn-mc" data-b="btn-mc">MC</button></div>';
   var vcell=cell('notit','',main,subs.join(' · '),'verdict');
+  function Y(h){return h.replace('data-src=','data-col="y" data-src=');}   /* giallo (come XP) per PERFORMANCE, BOA e LAYLINE */
   return '<div class="gr">'
-   +cell('','WIND',wd,'','btn-wind')+cell('','BUSSOLA',bus,'','mc-toast')+'<div class="h2">'+cell('','KNOT',ws||'–','','btn-wspd')+cell('','BEAT',bt,'MN','btn-beat')+'</div>'
-   +perfC+(vmOne||angC)+cell('t2','GPS KT',gk,'','@spd-v')   /* REM: le caselle BUONO/SCARSO per mura sono tolte dalla dashboard (il calcolo resta per voce, verdetto e campo) */
-   +tgtCell()+velC+'<div class="wr"><small>WIND ROTATION</small>'+pr3(pm?pm[1]+'°':'–')+'</div>'
-   +'<div class="w2"><div class="vl">'+vcell+q4+'</div>'+btnCell()+'</div>'
-   +'<div class="w2 l">'+cell('lay','STRATEGIA',sv,ss,'btn-regime')+'<div class="h3">'+cell('lay2',layLab,dv,laySub,'t-lay')+cell('cnt','COUNT',cnt,'','eta')+'</div>'+'</div>'
+   +'<div class="h2">'+cell('','KNOT',ws||'\u2013','','btn-wspd')+cell('','BEAT',bt,'MN','btn-beat')+'</div>'+cell('t2','GPS KT',gk,'','@spd-v')+cell('','BUSSOLA',bus,'','mc-toast')
+   +perfC+(vmOne||angC)+'<div class="wc">'+cell('','WIND',wd,'','btn-wind')+cell('cnt','COUNT',cnt,'','eta')+'</div>'
+   +Y(tgtCell())+velC+'<div class="wr"><small>WIND ROTATION</small>'+pr3(pm?pm[1]+'\u00B0':'\u2013')+'</div>'
+   +cell('lay2',layLab,dv,laySub,'t-lay','y')+q4+btnCell()
+   +'<div class="r5">'+cell('lay','STRATEGIA',sv,ss,'btn-regime')+'<div class="zn"><div class="c"></div><div class="c"></div><div class="c"></div></div></div>'
    +'</div>';
 }
 function solid(el){var e=el;while(e&&e.nodeType===1){var c=getComputedStyle(e).backgroundColor;if(/^color\(/.test(c)&&!/\/\s*0(\.0*)?\)/.test(c))return c;var m=/rgba?\(([^)]+)\)/.exec(c);if(m){var p=m[1].split(',');if(p.length<4||parseFloat(p[3])>0.05)return c;}e=e.parentNode;}return '#fff';}
@@ -4255,7 +4260,7 @@ function paint(){   // stessi colori dei campi della base
   for(var i=0;i<cs.length;i++){var c=cs[i],sid=c.getAttribute('data-src'),el;
     if(sid.charAt(0)==='@'){el=document.getElementById(sid.slice(1));el=el&&el.parentNode;}else el=document.getElementById(sid);
     if(!el)continue;var k=getComputedStyle(el),bg=solid(el),fg=k.color,bd=(parseFloat(k.borderTopWidth)>0&&k.borderTopStyle!=='none')?k.borderTopColor:bg;
-    var cc=c.getAttribute('data-col');if(cc==='g'){bg='#39FF14';fg='#06210A';bd='#25C70B';}else if(cc==='r'){bg='#FF1744';fg='#FFFFFF';bd='#C4001F';}else if(cc==='n'||cc==='d'){bg='#12222a';fg='#E8F0F3';bd='#2c4650';}
+    var cc=c.getAttribute('data-col');if(cc==='g'){bg='#39FF14';fg='#06210A';bd='#25C70B';}else if(cc==='r'){bg='#FF1744';fg='#FFFFFF';bd='#C4001F';}else if(cc==='y'){bg='#FFE600';fg='#111';bd='#C9B400';}else if(cc==='n'||cc==='d'){bg='#12222a';fg='#E8F0F3';bd='#2c4650';}
     c.style.opacity=(cc==='d')?'.55':'';
     c.style.background=bg;c.style.borderColor=bd;
     var t=c.querySelectorAll('small,b,i');for(var j=0;j<t.length;j++)t[j].style.color=fg;}
@@ -4411,38 +4416,57 @@ paint();
 function ref(sec){if(sec==null||!isFinite(sec))return null;if(sec<30)return 'ora';if(sec<90)return '1 minuto';return Math.round(sec/60)+' minuti';}
 function parseTra(t){var m=/TRA\s*(\d+)\s*min\s*(?:(\d+)\s*s)?|TRA\s*(\d+)\s*s/i.exec(t||'');if(m)return m[3]!=null?+m[3]:((+m[1])*60+(m[2]?+m[2]:0));var m2=/TRA\s*(\d+):(\d+)/.exec(t||'');return m2?(+m2[1])*60+(+m2[2]):null;}
 var pBad=false,pAzV=false,pFase=null,pAuto='',pOver=false,pVm=null,pPop=null,pPopFase=null,lastN=null,pendAt=0,pVt=null;
-/* aggiornamento vocale a ogni punto di coordinate VERO (non la scia di sfondo): una sola frase con tutto */
+/* aggiornamento vocale a ogni punto di coordinate VERO (non la scia di sfondo): una sola frase, sempre nello stesso ordine:
+   VIRA/STRAMBA tra ..., LAYLINE lato e distanza, VMG ok/bassa/buono/scarso, STRATEGIA consigliata (solo se cambia), ROTAZIONE VENTO, TEMPO ALLA BOA.
+   Poppa: direzione e pressione solo al primo punto di coordinate della poppa. Mai "continua strategia". */
+function tm(sec){if(sec==null||!isFinite(sec)||sec<30)return null;var r=Math.round(sec/30)*30,m=Math.floor(r/60),h=(r%60)===30;if(m===0)return 'mezzo minuto';return m+(m===1?' minuto':' minuti')+(h?' e mezzo':'');}
+function viraPh(act,sec){var t=tm(sec);return t?act+' tra '+t:act+' ora';}
+var pStrat=null,pStratFase=null,pPopAnn=null;
+function stratVoice(poppa){
+  var pl=window.VMG_plan||null,reg=window.VMG_reg,sd=window.VMG_stSide||'DX',psd=(pl&&pl.side)||sd,lato=(psd==='DX')?'destro':'sinistro';
+  if(pl&&pl.mode==='BOA')return poppa?'vai al cancello':'vai alla boa';
+  if(poppa){if(reg==='OSCILLANTE')return 'sullo scarso';if(pl&&pl.side)return 'lato '+lato;return 'al cancello';}
+  if(reg==='OSCILLANTE')return 'centro campo';
+  if(reg==='PROGRESSIVO')return 'progressivo, lato '+lato;
+  if(reg==='STABILE')return 'layline '+(psd==='DX'?'destra':'sinistra');
+  if(reg==='PULSANTE'||reg==='INSTABILE')return 'agli estremi, cerca pressione';
+  return null;
+}
 function announce(){
   var vc=window.VMG_vc||{},st0=window.VMG_st||{},fase=st0.fase,poppa=(typeof fase==='number')&&fase%2===1;
-  var act=(vc.t==='STRAMBA'||poppa)?'Strambata':'Vira',isV=(vc.t==='VIRA'||vc.t==='STRAMBA'),parts=[],r;
-  var T=null;try{T=window.VMG_simTimes?window.VMG_simTimes():null;}catch(e){}
-  if(isV){
-    var why=vc.s==='LAYLINE'?'layline':'strategia',sec=parseTra(vc.vt);
-    parts.push(act+' '+why+' '+(ref(sec==null?0:sec)));
-  }else if(vc.t==='CONTINUA'){
-    var mp=/PER\s*(\d+):(\d+)/i.exec(vc.vt||''),sp=(T&&typeof T.per==='number'&&isFinite(T.per))?T.per:(mp?(+mp[1])*60+(+mp[2]):null);
-    r=ref(sp);parts.push('Continua strategia'+(r?', vira '+r:''));
+  var act=(vc.t==='STRAMBA'||poppa)?'Stramba':'Vira',parts=[],T=null;
+  try{T=window.VMG_simTimes?window.VMG_simTimes():null;}catch(e){}
+  if(pStratFase!==fase){pStratFase=fase;pStrat=null;}
+  /* 1. VIRA / STRAMBA tra ... (tempo vero: se si vira adesso dal verdetto, altrimenti dal piano) */
+  var isV=(vc.t==='VIRA'||vc.t==='STRAMBA'),sec1=null;
+  if(isV)sec1=parseTra(vc.vt);
+  else{var mp=/PER\s*(\d+):(\d+)/i.exec(vc.vt||'');sec1=(T&&typeof T.per==='number'&&isFinite(T.per))?T.per:(mp?(+mp[1])*60+(+mp[2]):null);}
+  if(isV||sec1!=null)parts.push(viraPh(act,isV&&sec1==null?0:sec1));
+  /* 2. LAYLINE lato e distanza */
+  var ls=(vc.ls!=null)?vc.ls:window.VMG_laySec,lp=window.VMG_layPlan||null,nd=window.VMG_nearD;
+  if(typeof ls==='number'&&isFinite(ls)&&ls>0){
+    var lside=poppa?'cancello':(((lp&&lp.side)||window.VMG_stSide)==='SX'?'sinistra':'destra'),ld=(!poppa&&typeof nd==='number'&&isFinite(nd)&&nd>0&&nd<=39.5)?(Math.max(1,Math.round(nd/7.9))+' lunghezze'):tm(ls);
+    if(ld)parts.push('Layline '+lside+', '+ld);
   }
-  var ls=(vc.ls!=null)?vc.ls:window.VMG_laySec;
-  if(!isV&&typeof ls==='number'&&isFinite(ls)&&ls>0&&ls<=150)parts.push(act+' layline '+ref(ls));
+  /* 3. VMG: scarso / bassa / buono / ok */
+  var so=(window.VMG_shift||{}).out||'',vgx=window.VMG_vg||{},bad=null;
+  if(!poppa){if(vgx.valid)bad=!!vgx.bad;}else{if(vc.fv===true)bad=true;else if(vc.fv===false)bad=false;}
+  if(so==='SCARSO')parts.push('VMG scarso');else if(bad===true)parts.push('VMG bassa');else if(so==='BUONO')parts.push('VMG buono');else if(bad===false)parts.push('VMG ok');
+  pBad=(bad===true);
+  /* 4. STRATEGIA consigliata, solo se cambia */
+  var sv2=stratVoice(poppa);if(sv2&&sv2!==pStrat)parts.push('Strategia consigliata '+sv2);if(sv2)pStrat=sv2;
+  /* 5. ROTAZIONE VENTO */
+  var rs=(window.VMG_wl||{}).side,rot=(typeof rs==='number'&&isFinite(rs)&&Math.round(Math.abs(rs))>=3);
+  if(rot)parts.push('Rotazione vento '+(rs>0?'destra':'sinistra')+', '+Math.round(Math.abs(rs))+' gradi');
+  /* poppa: direzione e pressione solo al primo punto di coordinate della poppa */
+  if(poppa&&pPopAnn!==fase){pPopAnn=fase;
+    var wv=parseFloat((document.getElementById('val-wind')||{}).textContent);if(isFinite(wv))parts.push('Poppa direzione '+Math.round((wv+180)%360)+' gradi');
+    if(rot)parts.push('Maggior pressione mura '+(rs>0?'sinistra':'destra'));   /* vento a destra = più pressione sulla mura di sinistra, e viceversa */
+  }
+  if(!poppa)pPopAnn=null;
+  /* 6. TEMPO ALLA BOA (dai bordi della simulazione) */
   var tb=(T&&typeof T.boa==='number'&&isFinite(T.boa))?T.boa:((typeof window.VMG_eta==='number'&&window.VMG_eta>0)?window.VMG_eta:null);
-  if(tb!=null&&tb>0&&tb<=150)parts.push((poppa?'Gate ':'Boa ')+ref(tb));
-  var so=(window.VMG_shift||{}).out||'';
-  if(so==='BUONO')parts.push('Buono');else if(so==='SCARSO')parts.push('Scarso');
-  var vgx=window.VMG_vg||{};
-  if(!poppa){   /* bolina: VMG angolo / VMG velocità (media mobile), niente voce durante i 2 minuti di attesa */
-    if(vgx.valid){
-      if(vgx.badA&&so!=='SCARSO')parts.push('VMG angolo bassa');
-      if(vgx.badV)parts.push('VMG velocità bassa');
-      if(!vgx.bad&&pBad===true)parts.push('VMG target');
-      pBad=!!vgx.bad;
-    }
-  }else{   /* poppa: regola invariata */
-    if(vc.fv===true)parts.push('VMG bassa');else if(vc.fv===false&&pVm===true)parts.push('VMG target');
-    if(vc.fv===true||vc.fv===false)pVm=vc.fv;
-  }
-  var rs=(window.VMG_wl||{}).side;
-  if(typeof rs==='number'&&isFinite(rs)&&Math.round(Math.abs(rs))>=3){parts.push('Vento ruotato a '+(rs>0?'destra ':'sinistra ')+Math.round(Math.abs(rs))+' gradi');if(poppa)parts.push('Maggior pressione mura '+(rs>0?'sinistra':'destra'));}   /* poppa: vento a destra = piu' pressione sulla mura di sinistra, e viceversa */
+  if(tb!=null&&tb>0){var tbt=tm(tb);parts.push(tbt?('Tempo '+(poppa?'al cancello ':'alla boa ')+tbt):((poppa?'Cancello':'Boa')+' ora'));}
   if(parts.length)say(parts.join('. '),null,0,true);
 }
 function tick(){
@@ -4455,7 +4479,7 @@ function tick(){
     if(pendAt&&Date.now()>=pendAt){pendAt=0;announce();}
     /* il verdetto diventa VIRA/STRAMBA fuori da un punto nuovo (es. dopo una modifica a mano): avviso subito, senza aspettare il punto dopo */
     var vtn=vc.t;
-    if((vtn==='VIRA'||vtn==='STRAMBA')&&pVt!==vtn&&!pendAt){var sec0=parseTra(vc.vt);say(((vtn==='STRAMBA'||poppa)?'Strambata ':'Vira ')+(vc.s==='LAYLINE'?'layline':'strategia')+' '+ref(sec0==null?0:sec0),'vnow',8000,true);}
+    if((vtn==='VIRA'||vtn==='STRAMBA')&&pVt!==vtn&&!pendAt){var sec0=parseTra(vc.vt);say(viraPh((vtn==='STRAMBA'||poppa)?'Stramba':'Vira',sec0==null?0:sec0),'vnow',8000,true);}
     pVt=vtn;
     /* eventi immediati (non legati ai punti): layline superata, cambio fase, poppa direzione, boa trovata */
     var over=/OLTRE LA LAYLINE/.test(vc.vt||'')||(!poppa&&typeof window.VMG_nearD==='number'&&window.VMG_nearD<0);
@@ -4464,13 +4488,7 @@ function tick(){
     var vgz=(window.VMG_vg||{}).az===true;if(vgz&&!pAzV)say('Pressione, zona azzurra','vgz',60000);pAzV=vgz;
     if(typeof fase==='number'){
       if(pFase!==null&&fase>pFase){if(fase===1)say('Boa uno',null,0);else if(fase===2)say('Gate',null,0);}
-      if(poppa){
-        var wv=parseFloat((document.getElementById('val-wind')||{}).textContent);
-        if(isFinite(wv)){
-          var dr=Math.round((wv+180)%360),dd=pPop==null?999:Math.abs(((dr-pPop+540)%360)-180);
-          if(pPopFase!==fase||dd>=10){pPopFase=fase;pPop=dr;say('Poppa direzione '+dr+' gradi','pop',0);}
-        }
-      }else{pPop=null;pPopFase=null;}
+      /* REM: la direzione di poppa e la pressione si dicono solo al primo punto di coordinate (vedi announce) */
       pFase=fase;
       var ba=document.getElementById('btn-auto'),as=ba?(ba.getAttribute('data-st')||''):'';
       if(as==='cand'&&pAuto!=='cand')say(fase%2===0?'Boa trovata':'Gate trovato','cand',4000);
@@ -4647,3 +4665,35 @@ two.addEventListener('click',function(e){
 #v-pop .c.vb-g b,#v-pop .c.vb-y b,#v-pop .c.vb-r b,#v-pop .c.vb-w b{color:#000}
 #v-pop .c.vb-g small,#v-pop .c.vb-y small,#v-pop .c.vb-r small,#v-pop .c.vb-w small,#v-pop .c.vb-g i,#v-pop .c.vb-y i,#v-pop .c.vb-r i,#v-pop .c.vb-w i{color:#000}
 </style>
+
+<style id="v-pop-css2">
+#v-pop .gr{grid-template-columns:35fr 31fr 34fr!important;grid-template-rows:19fr 19fr 20fr 22fr 17fr!important}
+#v-pop .h2{grid-template-columns:47fr 53fr!important}
+#v-pop .wc{display:grid;grid-template-columns:52fr 48fr;gap:3px;min-width:0}
+#v-pop .r5{grid-column:1/-1;display:grid;grid-template-columns:49fr 51fr;gap:3px;min-width:0}
+#v-pop .zn{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3px;min-width:0}
+#v-pop .zn .c{background:#EDEFEF;border-color:#EDEFEF}
+</style>
+
+<script>
+/* PRIMO PUNTO AUTOMATICO DOPO B1 / GT: 15 secondi dopo che la boa o il cancello sono stati presi (anche da A), se il GPS e' acceso e nel frattempo
+   non e' arrivato un altro punto vero, si inserisce da solo un punto di sole coordinate (come XP). RESTORE o un cambio di fase annullano l'attesa. */
+(function(){
+try{
+var tmr=null;
+function gpsOn(){var g=document.getElementById('btn-gps');return !!g&&g.getAttribute('aria-pressed')==='true';}
+function arm(){
+  var f0=(window.VMG_st||{}).fase,n0=window.VMG_nAll;
+  if(tmr)clearTimeout(tmr);
+  tmr=setTimeout(function(){tmr=null;try{
+    var f1=(window.VMG_st||{}).fase;
+    if(f1===f0||typeof f1!=='number')return;          /* il pulsante non ha fatto avanzare la fase (o RESTORE): niente punto */
+    if(!gpsOn()||typeof window.VMG_gpsXP!=='function')return;
+    if(window.VMG_nAll!==n0)return;                    /* e' gia' arrivato un punto vero: basta quello */
+    window.VMG_gpsXP(function(){});
+  }catch(e){}},15000);
+}
+['btn-boa','btn-gate'].forEach(function(id){var b=document.getElementById(id);if(b)b.addEventListener('click',arm,true);});   /* in cattura: legge la fase prima che il pulsante la faccia avanzare */
+}catch(e){}
+})();
+</script>
